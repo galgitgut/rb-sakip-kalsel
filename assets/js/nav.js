@@ -12,13 +12,16 @@ export const NAV = [
 
 const LOGO = '<span class="mark"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg></span>';
 
-// active: 'beranda' atau salah satu key NAV
+// Halaman publik (tanpa login), tampil paling kiri di menu.
+export const PUBLIC_PAGES = [['beranda', 'index.html', 'Beranda'], ['rb-pemda', 'rb-pemda.html', 'RB Kab/Kota']];
+
+// active: 'beranda', 'rb-pemda', atau salah satu key NAV
 export function topbarHtml(user, active) {
   const items = NAV.filter((n) => n.roles.includes(user.role));
   return `<header class="topbar"><div class="in">
     <a class="logo" href="index.html">${LOGO}<b>${esc(APP.nama)}</b></a>
     <nav class="topnav" aria-label="Menu utama">
-      <a href="index.html" ${active === 'beranda' ? 'aria-current="page"' : ''}>Beranda</a>
+      ${PUBLIC_PAGES.map(([k, href, l]) => `<a href="${href}" ${active === k ? 'aria-current="page"' : ''}>${l}</a>`).join('')}
       ${items.map((n) => `<a href="app.html#/${n.key}" ${n.key === active ? 'aria-current="page"' : ''}>${esc(n.label)}</a>`).join('')}
     </nav>
     <div class="userbox"><span><span class="muted">Masuk sebagai</span><b>${esc(user.role === 'admin' ? user.nama : `${user.username} · ${user.singkatan || user.nama}`)}</b></span>
@@ -27,10 +30,10 @@ export function topbarHtml(user, active) {
   </div></header>`;
 }
 
-export function publicHeaderHtml() {
+export function publicHeaderHtml(active = 'beranda') {
   return `<header class="pub-head"><div class="wrap">
     <a class="logo" href="index.html">${LOGO}<span style="display:flex;flex-direction:column;line-height:18px"><b style="font-size:16px">${esc(APP.nama)}</b><span class="xs muted">${esc(APP.instansi)}</span></span></a>
-    <nav class="pub-nav" aria-label="Bagian halaman"><a href="#ringkasan">Ringkasan</a><a href="#infografis">Infografis</a></nav>
+    <nav class="topnav" aria-label="Menu utama">${PUBLIC_PAGES.map(([k, href, l]) => `<a href="${href}" ${active === k ? 'aria-current="page"' : ''}>${l}</a>`).join('')}</nav>
     <a class="btn" href="app.html">Masuk</a>
   </div></header>`;
 }

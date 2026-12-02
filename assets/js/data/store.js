@@ -6,7 +6,7 @@
 // Bentuk tiap koleksi dijelaskan di docs/MODEL-DATA.md
 import { DATA_MODE } from '../config.js';
 
-const KEY = 'rbsakip:v3'; // naikkan versi bila bentuk data berubah
+const KEY = 'rbsakip:v4'; // naikkan versi bila bentuk data berubah
 const COLLECTIONS = ['pd', 'indikator', 'akses', 'subkegiatan', 'tag', 'permasalahan', 'infografis', 'imporLog', 'eksporStatus', 'pengguna'];
 let cache = null;
 
@@ -102,4 +102,15 @@ export function exportAll() {
 
 export function newId(col) {
   return `${col.slice(0, 3)}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+}
+
+// Data rujukan publik yang dikelola Biro Organisasi (LHE & LKE RB Kab/Kota).
+// Tahap ini berupa file statis assets/data/rb-pemda.json (dibangun dengan tools/build_rb_pemda.py).
+let refCache = null;
+export async function rbPemda() {
+  if (refCache) return refCache;
+  const res = await fetch(new URL('../../data/rb-pemda.json', import.meta.url));
+  if (!res.ok) throw new Error('Gagal memuat data LHE/LKE (rb-pemda.json).');
+  refCache = await res.json();
+  return refCache;
 }

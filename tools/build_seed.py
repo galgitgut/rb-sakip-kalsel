@@ -107,6 +107,24 @@ SUBKEG_GENERAL = {
 }
 
 # Indikator General → PD : indeks sub kegiatan dummy yang di-tag + status.
+# Narasi rencana aksi contoh (dummy). Tag dengan narasi sama tampil sebagai satu rencana aksi dengan beberapa output.
+NARASI_GENERAL = {
+    1: "Menyusun dan menetapkan Rencana Aksi RB General yang selaras dengan RPJMD beserta pembagian peran perangkat daerah pengampu.",
+    2: "Melaksanakan monitoring dan evaluasi triwulanan atas pelaksanaan rencana aksi RB General di seluruh perangkat daerah pengampu.",
+    3: "Menyederhanakan proses bisnis dan menerapkan sistem kerja tim pada unit kerja hasil penyetaraan jabatan.",
+    4: "Menyederhanakan proses bisnis dan menerapkan sistem kerja tim pada unit kerja hasil penyetaraan jabatan.",
+    5: "Melakukan penilaian mandiri maturitas SPIP dan menindaklanjuti area of improvement hasil penjaminan kualitas BPKP.",
+    7: "Mendampingi unit kerja pengusul predikat WBK/WBBM mulai dari penilaian mandiri hingga evaluasi TPN.",
+    9: "Memperkuat implementasi SAKIP pada perangkat daerah melalui pendampingan penyusunan Renstra, Perjanjian Kinerja, dan LKjIP.",
+    13: "Melakukan alih media arsip vital dan dinamis ke dalam aplikasi SRIKANDI.",
+    14: "Melakukan alih media arsip vital dan dinamis ke dalam aplikasi SRIKANDI.",
+    21: "Menerapkan manajemen talenta berbasis sistem merit dalam pengisian jabatan.",
+    25: "Meningkatkan kematangan SPBE melalui integrasi layanan dan keamanan informasi.",
+    26: "Meningkatkan kematangan SPBE melalui integrasi layanan dan keamanan informasi.",
+    27: "Meningkatkan kematangan SPBE melalui integrasi layanan dan keamanan informasi.",
+    30: "Melaksanakan survei internalisasi nilai BerAKHLAK pada seluruh pegawai dan menyusun tindak lanjut berdasarkan hasil pengukuran.",
+}
+
 TAG_GENERAL = {
     1: [("biro-org", 1, "disetujui")],
     2: [("biro-org", 1, "disetujui")],
@@ -306,7 +324,7 @@ def main(path_general, path_tematik):
             bagian = entry[3] if len(entry) > 3 else ""
             tags.append({
                 "id": f"tag{tid:03d}", "jenis": "general", "indikatorId": f"G{no:02d}", "pdId": pid,
-                "subkegiatanId": f"{pid}-{idx}", "bagian": bagian, "narasi": "", "anggaranMode": "pagu",
+                "subkegiatanId": f"{pid}-{idx}", "bagian": bagian, "narasi": NARASI_GENERAL.get(tid, ""), "anggaranMode": "pagu",
                 "anggaranManual": None, "status": status,
                 "catatan": "Kaitan dengan indikator perlu dijelaskan di narasi rencana aksi." if status == "dikembalikan" else "",
                 "permasalahanId": None, "fokus": None, "diajukan": random.choice(tanggal),

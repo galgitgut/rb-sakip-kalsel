@@ -11,7 +11,8 @@ Prototipe aplikasi Reformasi Birokrasi (RB) Pemerintah Provinsi Kalimantan Selat
 | Halaman | Akses | Fungsi |
 |---|---|---|
 | `index.html` — Beranda publik | Semua orang | Filter "data realisasi sampai triwulan", tab Ringkasan / Per Koordinator / Per Indikator / Perlu Perhatian, unduh PDF, tren per triwulan, per sub komponen & per tema, infografis & galeri |
-| `app.html#/rb-general/tabel` | Admin & PD | Tabel Rencana Aksi General: semua indikator + target, baseline, rencana aksi (filter, unduh .xlsx) |
+| `rb-pemda.html` — RB Kab/Kota | Semua orang | LHE (file PDF), tabel LKE per tahun, dan perbandingan skor antartahun untuk Provinsi + 13 Kab/Kota. Lihat `docs/RB-KABKOTA.md` |
+| `app.html#/rb-general/tabel` | Admin & PD | Tabel Rencana Aksi General per indikator: Target/Baseline, Rencana Aksi, Output, Target TW, Jumlah Anggaran, Sub Kegiatan, Koordinator (filter, unduh .xlsx) |
 | `app.html#/rb-general/tagging` | PD pengampu | Tag sub kegiatan (bisa pilih banyak sekaligus); anggaran pagu penuh atau manual |
 | `app.html#/rb-tematik/tabel` | Admin & PD | Tabel Rencana Aksi Tematik: tema → indikator roadmap → permasalahan → rencana aksi |
 | `app.html#/rb-tematik/isian` | PD pengampu | Isian permasalahan, indikator permasalahan, rencana aksi + fokus intervensi |

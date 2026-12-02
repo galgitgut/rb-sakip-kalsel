@@ -28,38 +28,59 @@ export function data() {
   }).filter((x) => (f.ra === 'ada' ? x.rows.length : f.ra === 'belum' ? !x.rows.length : true));
 }
 
+// Tampilan per indikator (mengikuti format tabel rencana aksi KaRamBa):
+// Rencana Aksi | Output (Indikator, Sat.) | Target TW I–IV + Total | Jumlah Anggaran | Sub Kegiatan | Koordinator
+function raKey(r) { return (r.t.narasi || r.sk.nama).trim(); }
+
+function indikatorBlock(i, rows) {
+  const th = db.meta().tahun;
+  const head = `<h3>${i.no}. ${esc(i.nama)}</h3>
+    <div class="ra-meta"><b>Target ${th}:</b> ${i.target === null ? '–' : fmtNum(i.target)}${i.satuan ? ` ${esc(i.satuan)}` : ''}<span class="sep">|</span><b>Baseline (${th - 1}):</b> ${i.baseline === null ? '–' : fmtNum(i.baseline)}
+      <span class="small muted" style="margin-left:12px">Koordinator indikator: ${i.pengampu.map(pdNama).join(', ') || '<span class="t-low">belum ditugaskan</span>'}</span></div>`;
+  if (!rows.length) return `<section class="card ra-block">${head}<p class="small muted" style="margin:0">Belum ada rencana aksi.</p></section>`;
+  // kelompokkan output yang memakai rencana aksi (narasi) yang sama
+  const order = [];
+  const grp = new Map();
+  for (const r of rows) {
+    const k = raKey(r);
+    if (!grp.has(k)) { grp.set(k, []); order.push(k); }
+    grp.get(k).push(r);
+  }
+  const total = sum(rows.map((r) => anggaranTag(r.t, r.sk)));
+  const body = order.map((k) => grp.get(k).map(({ t, sk }, j) => `<tr>
+      ${j === 0 ? `<td class="ra-txt" rowspan="${grp.get(k).length}" style="white-space:pre-line">${esc(k)}</td>` : ''}
+      <td>${esc(sk.indikatorOutput)}</td><td>${esc(sk.satuan)}</td>
+      ${sk.target.map((v) => `<td class="n">${fmtNum(v)}</td>`).join('')}<td class="n"><b>${fmtNum(sum(sk.target))}</b></td>
+      <td class="n">${fmtRp(anggaranTag(t, sk))}${t.anggaranMode === 'manual' ? '<div class="xs muted">manual</div>' : ''}</td>
+      <td>${esc(sk.nama)}<div class="xs muted">${esc(sk.kode)}</div>${t.bagian ? `<div class="xs" style="color:var(--blue-text)">Bagian: ${esc(t.bagian)}</div>` : ''}</td>
+      <td>${esc(pdNamaLengkap(sk.pdId))}${t.status !== 'disetujui' ? `<div style="margin-top:4px">${badge(t.status)}</div>` : ''}</td></tr>`).join('')).join('');
+  return `<section class="card ra-block">${head}
+    <div class="table-scroll" style="max-height:none"><table class="grid ra" style="min-width:1180px">
+      <thead><tr><th rowspan="2" style="min-width:260px">Rencana Aksi</th><th colspan="2">Output</th><th colspan="5">Target</th><th rowspan="2">Jumlah Anggaran</th><th rowspan="2" style="min-width:200px">Sub Kegiatan</th><th rowspan="2" style="min-width:180px">Koordinator</th></tr>
+      <tr><th style="min-width:180px">Indikator</th><th>Sat.</th><th>TW I</th><th>TW II</th><th>TW III</th><th>TW IV</th><th>Total</th></tr></thead>
+      <tbody>${body}<tr class="sum"><td colspan="7"></td><td class="n">Total</td><td class="n">${fmtRp(total)}</td><td colspan="2"></td></tr></tbody>
+    </table></div></section>`;
+}
+
 function table(list) {
   if (!list.length) return '<p class="empty">Tidak ada indikator yang cocok dengan filter.</p>';
   let prev = '';
-  return `<div class="table-scroll"><table class="grid" style="min-width:1250px">
-    <thead><tr><th rowspan="2" style="min-width:320px">Rencana aksi (sub kegiatan)</th><th colspan="2">Output</th><th colspan="5">Target</th><th rowspan="2">Jumlah anggaran</th><th rowspan="2">Pelaksana</th><th rowspan="2">Status</th></tr>
-    <tr><th style="min-width:220px">Indikator</th><th>Sat.</th><th>TW I</th><th>TW II</th><th>TW III</th><th>TW IV</th><th>Total</th></tr></thead>
-    <tbody>${list.map(({ i, rows }) => {
-      const grp = i.kelompok !== prev ? `<tr class="tema"><td colspan="11">${esc(i.kelompok)}</td></tr>` : '';
-      prev = i.kelompok;
-      const total = sum(rows.map((r) => anggaranTag(r.t, r.sk)));
-      return `${grp}<tr class="ind"><td colspan="11">${i.no}. ${esc(i.nama)}
-          <span class="small" style="font-weight:400;margin-left:12px">Target ${db.meta().tahun}: <b>${i.target === null ? '–' : fmtNum(i.target)}</b>${i.satuan ? ` ${esc(i.satuan)}` : ''} · Baseline: <b>${i.baseline === null ? '–' : fmtNum(i.baseline)}</b> · Koordinator: ${i.pengampu.map(pdNama).join(', ') || '<span class="t-low">belum ditugaskan</span>'}</span></td></tr>
-        ${rows.length ? rows.map(({ t, sk }) => `<tr>
-          <td>${esc(t.narasi || sk.nama)}${t.narasi ? `<div class="xs muted">${esc(sk.kode)} · ${esc(sk.nama)}</div>` : `<div class="xs muted">${esc(sk.kode)}</div>`}${t.bagian ? `<div class="xs" style="color:var(--blue-text)">Bagian: ${esc(t.bagian)}</div>` : ''}</td>
-          <td>${esc(sk.indikatorOutput)}</td><td class="c">${esc(sk.satuan)}</td>
-          ${sk.target.map((v) => `<td class="n">${fmtNum(v)}</td>`).join('')}<td class="n"><b>${fmtNum(sum(sk.target))}</b></td>
-          <td class="n">${fmtRp(anggaranTag(t, sk))}${t.anggaranMode === 'manual' ? '<div class="xs muted">manual</div>' : ''}</td>
-          <td>${esc(pdNama(sk.pdId))}</td><td class="c">${badge(t.status)}</td></tr>`).join('')
-          + `<tr class="sum"><td colspan="8" class="n">Total anggaran indikator</td><td class="n">${fmtRp(total)}</td><td colspan="2"></td></tr>`
-        : '<tr class="empty-row"><td colspan="11">Belum ada rencana aksi.</td></tr>'}`;
-    }).join('')}</tbody></table></div>`;
+  return list.map(({ i, rows }) => {
+    const g = i.kelompok !== prev ? `<h2 class="kel-head">${esc(i.kelompok)}</h2>` : '';
+    prev = i.kelompok;
+    return g + indikatorBlock(i, rows);
+  }).join('');
 }
 
 async function unduh(list) {
-  const head = ['no_indikator', 'indikator', 'target', 'baseline', 'koordinator', 'rencana_aksi', 'indikator_output', 'satuan_output', 'target_tw1', 'target_tw2', 'target_tw3', 'target_tw4', 'target_total', 'anggaran', 'pelaksana', 'status'];
+  const head = ['no_indikator', 'indikator', 'target', 'baseline', 'koordinator', 'rencana_aksi', 'indikator_output', 'satuan_output', 'target_tw1', 'target_tw2', 'target_tw3', 'target_tw4', 'target_total', 'anggaran', 'kode_sub_kegiatan', 'sub_kegiatan', 'koordinator_rencana_aksi', 'status'];
   const rows = [head];
   for (const { i, rows: rs } of list) {
     const base = [i.no, i.nama, i.target, i.baseline, i.pengampu.map(pdNamaLengkap).join('; ')];
-    if (!rs.length) rows.push([...base, null, null, null, null, null, null, null, null, null, null, null]);
-    for (const { t, sk } of rs) rows.push([...base, t.narasi || sk.nama, sk.indikatorOutput, sk.satuan, ...sk.target, sum(sk.target), anggaranTag(t, sk), pdNamaLengkap(sk.pdId), t.status]);
+    if (!rs.length) rows.push([...base, null, null, null, null, null, null, null, null, null, null, null, null, null]);
+    for (const { t, sk } of rs) rows.push([...base, t.narasi || sk.nama, sk.indikatorOutput, sk.satuan, ...sk.target, sum(sk.target), anggaranTag(t, sk), sk.kode, sk.nama, pdNamaLengkap(sk.pdId), t.status]);
   }
-  downloadBlob(await writeXlsx([{ name: 'Rencana Aksi General', rows, boldRows: 1, cols: [6, 40, 9, 9, 40, 50, 40, 12, 7, 7, 7, 7, 8, 16, 40, 12] }]), `Tabel_Rencana_Aksi_General_${db.meta().tahun}.xlsx`);
+  downloadBlob(await writeXlsx([{ name: 'Rencana Aksi General', rows, boldRows: 1, cols: [6, 40, 9, 9, 40, 50, 40, 12, 7, 7, 7, 7, 8, 16, 20, 45, 40, 12] }]), `Tabel_Rencana_Aksi_General_${db.meta().tahun}.xlsx`);
 }
 
 export function render(el, ctx) {
@@ -80,7 +101,7 @@ export function render(el, ctx) {
     <button type="button" class="btn secondary" id="btn-reset">Reset filter</button>
   </div></section>
   <p class="small muted" id="info" style="margin:0" aria-live="polite"></p>
-  <div id="tabel"></div>`;
+  <div id="tabel" class="stack" style="gap:16px"></div>`;
 
   const draw = () => {
     const list = data();
