@@ -62,6 +62,7 @@ const defaultPath = (user) => (user.role === 'admin' ? 'admin/verifikasi' : 'rb-
 function renderLogin(msg = '') {
   app.innerHTML = `<main class="wrap" style="max-width:520px;padding-top:48px;padding-bottom:48px">
     <div class="card" style="gap:18px">
+      <img class="login-logo" src="assets/img/logo-rb-192.png" width="96" height="96" alt="Logo Reformasi Birokrasi Provinsi Kalimantan Selatan">
       <div class="stack" style="gap:4px"><span class="small muted">${esc(APP.instansi)}</span><h1 style="font-size:26px">Masuk ke ${esc(APP.nama)}</h1>
         <p class="muted" style="margin:0">Gunakan username dan password yang diberikan admin Biro Organisasi.</p></div>
       <form id="f-login" class="stack" style="gap:14px" novalidate>

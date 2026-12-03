@@ -160,7 +160,8 @@ dialog h2 { font-size: 20px; }
 @media (max-width: 700px) { .wrap { padding-left: 16px; padding-right: 16px; } }
 .pub-head .wrap { padding-top: 10px; padding-bottom: 10px; display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; justify-content: space-between; }
 .logo { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); min-height: 44px; }
-.logo .mark { width: 36px; height: 36px; border-radius: 10px; background: var(--primary); display: flex; align-items: center; justify-content: center; }
+.logo .mark { width: 52px; height: 52px; object-fit: contain; flex: none; }
+.login-logo { width: 96px; height: 96px; object-fit: contain; }
 .pub-nav { display: flex; flex-wrap: wrap; gap: 2px; font-size: 14px; font-weight: 600; }
 .pub-nav a { padding: 12px; text-decoration: none; color: var(--ink); }
 .hero { background: var(--primary-dark); color: #fff; }

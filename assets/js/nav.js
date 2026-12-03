@@ -10,7 +10,7 @@ export const NAV = [
   { key: 'admin', label: 'Admin', roles: ['admin'] },
 ];
 
-const LOGO = '<span class="mark"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg></span>';
+export const LOGO = '<img class="mark" src="assets/img/logo-rb-192.png" width="52" height="52" alt="Logo Reformasi Birokrasi Provinsi Kalimantan Selatan">';
 
 // Halaman publik (tanpa login), tampil paling kiri di menu.
 export const PUBLIC_PAGES = [['beranda', 'index.html', 'Beranda'], ['rb-pemda', 'rb-pemda.html', 'RB Kab/Kota']];
