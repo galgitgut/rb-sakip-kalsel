@@ -44,6 +44,13 @@ ALIAS = {
 }
 
 
+# Koreksi nilai yang sudah diperbarui KemenPANRB setelah PDF LKE diunduh.
+# (pemda, tahun, no) -> nilai baru. Dipakai ulang setiap kali file dibangun.
+KOREKSI = {
+    ('prov-kalsel', 2025, 31): {'skor': 1.33, 'skorIndex': 1.33, 'capaian': 44.33},  # Pengentasan Kemiskinan (Capaian Dampak)
+}
+
+
 def kunci(komponen, indikator):
     k = re.sub(r'[^a-z0-9 ]', ' ', indikator.lower())
     k = re.sub(r'\s+', ' ', k).strip()
@@ -63,6 +70,7 @@ def save(d):
     for l in d['lke']:
         for r in l['baris']:
             r['kunci'] = kunci(r['komponen'], r['indikator'])
+            r.update(KOREKSI.get((l['pemda'], l['tahun'], r['no']), {}))
     d['lke'].sort(key=lambda l: (l['pemda'], l['tahun']))
     d['lhe'].sort(key=lambda l: (l['pemda'], -l['tahun']))
     with open(OUT, 'w', encoding='utf-8') as f:

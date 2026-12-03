@@ -1427,9 +1427,9 @@
      "indikator": "Pengentasan Kemiskinan (Capaian Dampak)",
      "bobot": 3.0,
      "target": null,
-     "skor": 0.0,
-     "skorIndex": 0.0,
-     "capaian": 0.0,
+     "skor": 1.33,
+     "skorIndex": 1.33,
+     "capaian": 44.33,
      "kunci": "T:pengentasan kemiskinan capaian dampak"
     },
     {
