@@ -283,3 +283,4 @@ table.grid.ra tr.sum td { border-top: 2px solid var(--line); }
 .kel-head { font-size: 13px; font-weight: 700; letter-spacing: .06em; color: var(--primary); text-transform: uppercase; margin-top: 8px; }
 .filters .field { min-width: 0; }
 .filters .field select { width: 100%; min-width: 0; }
+table.grid.lke tr.indeks td { background: var(--primary-dark); color: #fff; font-weight: 800; font-size: 15px; border-color: var(--primary-dark); }

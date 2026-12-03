@@ -1,4 +1,4 @@
-# Halaman RB Kab/Kota (publik)
+# Halaman RB Pemda Kalsel (publik)
 
 `rb-pemda.html`: kumpulan LHE dan LKE Reformasi Birokrasi Pemerintah Provinsi dan 13 Kabupaten/Kota se-Kalimantan Selatan. Tidak perlu login.
 

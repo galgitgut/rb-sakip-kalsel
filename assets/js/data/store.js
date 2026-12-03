@@ -104,7 +104,7 @@ export function newId(col) {
   return `${col.slice(0, 3)}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 }
 
-// Data rujukan publik yang dikelola Biro Organisasi (LHE & LKE RB Kab/Kota).
+// Data rujukan publik yang dikelola Biro Organisasi (LHE & LKE RB Pemda Kalsel).
 // Tahap ini berupa file statis assets/data/rb-pemda.json (dibangun dengan tools/build_rb_pemda.py).
 let refCache = null;
 export async function rbPemda() {

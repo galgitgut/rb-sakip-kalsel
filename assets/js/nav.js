@@ -13,7 +13,7 @@ export const NAV = [
 export const LOGO = '<img class="mark" src="assets/img/logo-rb-192.png" width="52" height="52" alt="Logo Reformasi Birokrasi Provinsi Kalimantan Selatan">';
 
 // Halaman publik (tanpa login), tampil paling kiri di menu.
-export const PUBLIC_PAGES = [['beranda', 'index.html', 'Beranda'], ['rb-pemda', 'rb-pemda.html', 'RB Kab/Kota']];
+export const PUBLIC_PAGES = [['beranda', 'index.html', 'Beranda'], ['rb-pemda', 'rb-pemda.html', 'RB Pemda Kalsel']];
 
 // active: 'beranda', 'rb-pemda', atau salah satu key NAV
 export function topbarHtml(user, active) {

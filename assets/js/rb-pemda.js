@@ -1,4 +1,4 @@
-// Halaman publik "RB Kab/Kota": LHE, LKE, dan perbandingan skor RB per pemerintah daerah se-Kalimantan Selatan.
+// Halaman publik "RB Pemda Kalsel": LHE, LKE, dan perbandingan skor RB per pemerintah daerah se-Kalimantan Selatan.
 import * as db from './data/store.js';
 import { APP } from './config.js';
 import { esc, fmtNum, fmtDate, toast } from './util.js';
@@ -99,7 +99,8 @@ function viewLke() {
     <div class="table-scroll"><table class="grid lke" style="min-width:${640 + cols.length * 90}px">
       <thead><tr><th>No.</th><th>Komponen</th><th>Sub Komponen</th><th style="min-width:280px">Indikator Penilaian</th>${cols.map((c) => `<th>${KOLOM[c]}</th>`).join('')}</tr></thead>
       <tbody>${rows.map((r, i) => `<tr><td class="c">${r.no}</td>${spanCell(sk[i], r.komponen, 'grp')}${spanCell(ss[i], r.subkomponen, 'grp')}<td>${esc(r.indikator)}</td>
-        ${cols.map((c) => `<td class="n">${fmtV(c, r[c])}</td>`).join('')}</tr>`).join('')}</tbody>
+        ${cols.map((c) => `<td class="n">${fmtV(c, r[c])}</td>`).join('')}</tr>`).join('')}
+        <tr class="indeks"><td colspan="${4 + cols.indexOf('skorIndex')}">Indeks RB ${l.tahun} (jumlah Skor Index)</td><td class="n">${fmtNum(sum(rows.map((r) => r.skorIndex)))}</td>${cols.slice(cols.indexOf('skorIndex') + 1).map(() => '<td></td>').join('')}</tr></tbody>
     </table></div>
   </section>`;
 }
@@ -126,11 +127,14 @@ function bandingData() {
       e.v[l.tahun] = { skor: r.skor, skorIndex: r.skorIndex, capaian: r.capaian };
     }
   }
-  return { years, rows: order };
+  const urut = (e) => (e.komponen.includes('Tematik') ? 1 : 0);
+  const rows = order.map((e, i) => [e, i]).sort((a, b) => urut(a[0]) - urut(b[0]) || a[1] - b[1]).map((x) => x[0]);
+  const indeks = Object.fromEntries(years.map((y) => [y, sum(rows.map((e) => e.v[y]?.skorIndex))]));
+  return { years, rows, indeks };
 }
 
 function viewBanding() {
-  const { years, rows } = bandingData();
+  const { years, rows, indeks } = bandingData();
   if (!years.length) return '<p class="empty">Belum ada data LKE.</p>';
   const k = st.nilai;
   const last = years[years.length - 1];
@@ -152,7 +156,8 @@ function viewBanding() {
         return `<tr><td class="c">${i + 1}</td>${spanCell(sk[i], e.komponen, 'grp')}${spanCell(ss[i], e.subkomponen, 'grp')}<td>${esc(e.indikator)}</td>
           <td class="n" ${bobotBeda(e) ? `title="${years.filter((y) => e.bobot[y] != null).map((y) => `${y}: ${fmtNum(e.bobot[y])}`).join(' · ')}"` : ''}>${fmtNum(bobotOf(e))}${bobotBeda(e) ? '*' : ''}</td>
           ${years.map((y) => `<td class="n ${e.v[y] ? '' : 'nodata'}">${fmtV(k, e.v[y]?.[k])}${y === last ? arrow : ''}</td>`).join('')}</tr>`;
-      }).join('')}</tbody>
+      }).join('')}
+        <tr class="indeks"><td colspan="5">Indeks RB (jumlah Skor Index)</td>${years.map((y) => `<td class="n">${fmtNum(indeks[y])}</td>`).join('')}</tr></tbody>
     </table></div>
   </section>`;
 }
@@ -164,12 +169,14 @@ async function unduh() {
     const l = lkeOf(st.pemda).find((x) => String(x.tahun) === String(st.tahun));
     const head = ['No', 'Komponen', 'Sub Komponen', 'Indikator Penilaian', ...l.kolom.map((c) => KOLOM[c])];
     const rows = [head, ...l.baris.map((r) => [r.no, r.komponen, r.subkomponen, r.indikator, ...l.kolom.map((c) => r[c])])];
+    rows.push([null, null, null, `Indeks RB ${l.tahun} (jumlah Skor Index)`, ...l.kolom.map((c) => (c === 'skorIndex' ? Math.round(sum(l.baris.map((r) => r.skorIndex)) * 100) / 100 : null))]);
     downloadBlob(await writeXlsx([{ name: `LKE ${l.tahun}`, rows, boldRows: 1, cols: [5, 12, 34, 55, ...l.kolom.map(() => 12)] }]), `LKE_RB_${l.tahun}_${nama.replace(/\s+/g, '_')}.xlsx`);
   } else {
-    const { years, rows: rs } = bandingData();
+    const { years, rows: rs, indeks } = bandingData();
     const lbl = NILAI.find((n) => n[0] === st.nilai)[1];
     const head = ['No', 'Komponen', 'Sub Komponen', 'Indikator Penilaian', ...years.map((y) => `Bobot ${y}`), ...years.map((y) => `${lbl} ${y}`)];
-    const rows = [head, ...rs.map((e, i) => [i + 1, e.komponen, e.subkomponen, e.indikator, ...years.map((y) => e.bobot[y] ?? null), ...years.map((y) => e.v[y]?.[st.nilai] ?? null)])];
+    const rows = [head, ...rs.map((e, i) => [i + 1, e.komponen, e.subkomponen, e.indikator, ...years.map((y) => e.bobot[y] ?? null), ...years.map((y) => e.v[y]?.[st.nilai] ?? null)]),
+      [null, null, null, 'Indeks RB (jumlah Skor Index)', ...years.map(() => null), ...years.map((y) => Math.round(indeks[y] * 100) / 100)]];
     downloadBlob(await writeXlsx([{ name: 'Perbandingan', rows, boldRows: 1, cols: [5, 12, 34, 55, ...years.map(() => 10), ...years.map(() => 12)] }]), `Perbandingan_LKE_RB_${nama.replace(/\s+/g, '_')}.xlsx`);
   }
 }
@@ -192,7 +199,7 @@ function render() {
 
   root.innerHTML = `
   <main class="wrap pub-main" style="padding-top:28px;gap:24px">
-    <section class="card" style="gap:4px"><h1 style="font-size:28px">RB Kabupaten/Kota</h1>
+    <section class="card" style="gap:4px"><h1 style="font-size:28px">RB Pemda Kalsel</h1>
       <p class="muted" style="margin:0">Kumpulan Laporan Hasil Evaluasi (LHE) dan Lembar Kerja Evaluasi (LKE) Reformasi Birokrasi dari Kementerian PANRB untuk Pemerintah Provinsi dan Kabupaten/Kota se-Kalimantan Selatan.</p></section>
     <section class="card pad-s" aria-label="Pilihan data"><div class="filters">
       <label class="field wide">Pemerintah daerah<select id="sel-pemda"><option value="">Pilih provinsi / kabupaten / kota…</option>
@@ -222,4 +229,6 @@ Promise.all([db.init(), db.rbPemda()]).then(([, d]) => {
   D = d;
   renderHeader();
   render();
+  // tautan dengan #pemda=… yang dibuka saat halaman sudah terbuka
+  window.addEventListener('hashchange', () => { Object.assign(st, { pemda: '', data: '', tahun: '', nilai: 'skor' }); readHash(); render(); });
 }).catch((e) => { root.innerHTML = `<p class="empty">${esc(e.message)}</p>`; });
