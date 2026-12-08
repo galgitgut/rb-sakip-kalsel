@@ -17,25 +17,31 @@ import * as ekspor from './pages/ekspor.js';
 import * as infografis from './pages/infografis.js';
 import * as impor from './pages/impor.js';
 import * as pengguna from './pages/pengguna.js';
+import * as rbUmum from './pages/rb-umum.js';
 
 const ALL = ['admin', 'pd'];
 const SECTIONS = {
   'rb-general': {
-    label: 'RB General', roles: ALL, tabs: [
+    label: 'Renaksi General', roles: ALL, tabs: [
       { key: 'tabel', label: 'Tabel Rencana Aksi', mod: rencanaGeneral, roles: ALL },
       { key: 'tagging', label: 'Tagging Sub Kegiatan', mod: tagging, roles: ['pd'] },
     ],
   },
   'rb-tematik': {
-    label: 'RB Tematik', roles: ALL, tabs: [
+    label: 'Renaksi Tematik', roles: ALL, tabs: [
       { key: 'tabel', label: 'Tabel Rencana Aksi', mod: rencanaTematik, roles: ALL },
-      { key: 'isian', label: 'Isian RB Tematik', mod: tematik, roles: ['pd'] },
+      { key: 'isian', label: 'Isian Renaksi Tematik', mod: tematik, roles: ['pd'] },
+    ],
+  },
+  'rb-umum': {
+    label: 'RB Umum', roles: ALL, tabs: [
+      { key: 'isian', label: 'Isu & Rencana Aksi', mod: rbUmum, roles: ALL },
     ],
   },
   realisasi: {
     label: 'Realisasi RB', roles: ALL, tabs: [
-      { key: 'general', label: 'RB General', mod: realisasi, roles: ALL },
-      { key: 'tematik', label: 'RB Tematik', mod: realisasi, roles: ALL },
+      { key: 'general', label: 'Renaksi General', mod: realisasi, roles: ALL },
+      { key: 'tematik', label: 'Renaksi Tematik', mod: realisasi, roles: ALL },
     ],
   },
   admin: {
@@ -63,7 +69,7 @@ function renderLogin(msg = '') {
   app.innerHTML = `<main class="wrap" style="max-width:520px;padding-top:48px;padding-bottom:48px">
     <div class="card" style="gap:18px">
       <img class="login-logo" src="assets/img/logo-rb-192.png" width="96" height="96" alt="Logo Reformasi Birokrasi Provinsi Kalimantan Selatan">
-      <div class="stack" style="gap:4px"><span class="small muted">${esc(APP.instansi)}</span><h1 style="font-size:26px">Masuk ke ${esc(APP.nama)}</h1>
+      <div class="stack" style="gap:4px"><span class="small muted">${esc(APP.tagline)} · ${esc(APP.instansi)}</span><h1 style="font-size:26px">Masuk ke ${esc(APP.nama)}</h1>
         <p class="muted" style="margin:0">Gunakan username dan password yang diberikan admin Biro Organisasi.</p></div>
       <form id="f-login" class="stack" style="gap:14px" novalidate>
         <label class="field">Username<input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
@@ -73,9 +79,6 @@ function renderLogin(msg = '') {
         <p id="login-msg" class="note warn small" role="alert" style="margin:0;${msg ? '' : 'display:none'}">${esc(msg)}</p>
         <button class="btn" type="submit" id="btn-masuk">Masuk</button>
       </form>
-      <details class="small"><summary style="cursor:pointer;color:var(--primary);font-weight:600">Akun uji coba prototipe</summary>
-        <div class="box" style="margin-top:8px;line-height:22px">Admin: <b>admin</b> / <b>admin2026</b><br>PD: kode PD sebagai username, password <b>demo2026</b><br>
-        contoh <b>diskominfo</b>, <b>bappeda</b>, <b>bkd</b>, <b>inspektorat</b>, <b>biro-org</b></div></details>
       <a href="index.html" class="small">← Kembali ke Beranda publik</a>
     </div></main>`;
   const f = app.querySelector('#f-login');

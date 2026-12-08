@@ -2,12 +2,12 @@
 // Saat pindah ke Firebase atau ke API pengembang, cukup ganti adapter di bawah,
 // halaman-halaman lain tidak perlu diubah.
 //
-// Koleksi: pd, indikator, akses, subkegiatan, tag, permasalahan, infografis, imporLog, eksporStatus, pengguna
+// Koleksi: pd, indikator, akses, subkegiatan, tag, permasalahan, infografis, imporLog, eksporStatus, pengguna, isu, rbUmum
 // Bentuk tiap koleksi dijelaskan di docs/MODEL-DATA.md
 import { DATA_MODE } from '../config.js';
 
-const KEY = 'rbsakip:v4'; // naikkan versi bila bentuk data berubah
-const COLLECTIONS = ['pd', 'indikator', 'akses', 'subkegiatan', 'tag', 'permasalahan', 'infografis', 'imporLog', 'eksporStatus', 'pengguna'];
+const KEY = 'rbsakip:v5'; // naikkan versi bila bentuk data berubah
+const COLLECTIONS = ['pd', 'indikator', 'akses', 'subkegiatan', 'tag', 'permasalahan', 'infografis', 'imporLog', 'eksporStatus', 'pengguna', 'isu', 'rbUmum'];
 let cache = null;
 
 // ---------- adapter lokal (localStorage) ----------
@@ -104,13 +104,28 @@ export function newId(col) {
   return `${col.slice(0, 3)}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 }
 
-// Data rujukan publik yang dikelola Biro Organisasi (LHE & LKE RB Pemda Kalsel).
-// Tahap ini berupa file statis assets/data/rb-pemda.json (dibangun dengan tools/build_rb_pemda.py).
-let refCache = null;
-export async function rbPemda() {
-  if (refCache) return refCache;
-  const res = await fetch(new URL('../../data/rb-pemda.json', import.meta.url));
-  if (!res.ok) throw new Error('Gagal memuat data LHE/LKE (rb-pemda.json).');
-  refCache = await res.json();
-  return refCache;
+// File data statis di assets/data/ (dibangun dengan skrip di tools/).
+const refCache = {};
+async function refData(name) {
+  if (refCache[name]) return refCache[name];
+  const res = await fetch(new URL(`../../data/${name}.json`, import.meta.url));
+  if (!res.ok) throw new Error(`Gagal memuat ${name}.json`);
+  refCache[name] = await res.json();
+  return refCache[name];
+}
+// LHE & LKE RB Pemda Kalsel (halaman publik)
+export const rbPemda = () => refData('rb-pemda');
+// Catatan & rekomendasi LHE per indikator (popup Input Rencana Aksi RB Umum)
+export const pengingatLhe = () => refData('pengingat-lhe');
+
+// Isi ulang data contoh rencana aksi (tag General, permasalahan & RA Tematik, isu & RA RB Umum).
+// Data yang sudah ada pada koleksi tersebut DIGANTI seluruhnya.
+export async function isiUlangContoh() {
+  const c = await refData('contoh-renaksi');
+  for (const col of ['tag', 'permasalahan', 'isu', 'rbUmum']) cache[col] = JSON.parse(JSON.stringify(c[col] || []));
+  await adapter().persist(cache);
+}
+export async function kosongkanRenaksi() {
+  for (const col of ['tag', 'permasalahan', 'isu', 'rbUmum']) cache[col] = [];
+  await adapter().persist(cache);
 }

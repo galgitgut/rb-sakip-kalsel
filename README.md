@@ -1,4 +1,4 @@
-# RB–SAKIP Terpadu · Prototipe
+# KaRamBa RB · Kanal Aplikasi RB Kalsel (prototipe)
 
 Prototipe aplikasi Reformasi Birokrasi (RB) Pemerintah Provinsi Kalimantan Selatan yang terintegrasi dengan data kinerja SAKIP (Sinergi).
 
@@ -27,7 +27,13 @@ Setelah login, Beranda memakai menu yang sama dengan aplikasi (tanpa tombol Masu
 - Admin bisa reset password, menonaktifkan/mengaktifkan akun, dan membuka akun yang terkunci.
 - Akun baru / hasil reset wajib mengganti password saat login pertama. Setiap pengguna bisa **Ganti password** dari menu atas.
 - Password disimpan sebagai hash PBKDF2-SHA256 + salt. 5 kali salah → akun terkunci 10 menit. Reset password / nonaktif mengeluarkan semua sesi akun itu.
-- Akun uji coba: `admin` / `admin2026`; akun PD memakai kode PD sebagai username (mis. `diskominfo`, `bappeda`) dengan password `demo2026`.
+- Username akun PD = kode PD (mis. `diskominfo`, `biro-org`). Password awal dibagikan admin (tidak dicantumkan di repositori) dan wajib diganti saat login pertama.
+- Peran: **Admin** (verifikator, kelola pengguna & data) dan **PD** (termasuk Biro Organisasi sebagai pengampu indikator).
+- Data rencana aksi awal kosong. Contoh bisa dimuat ulang di **Admin → Impor Sinergi & Data → Isi ulang data contoh** (sumber: `assets/data/contoh-renaksi.json`).
+
+## RB Umum
+
+Isian manual per indikator RB General yang diampu: **Indikator → Isu Strategis/Bottleneck → Rencana Aksi → Indikator Output** (satuan, target TW I–IV, jumlah anggaran). Setiap isu minimal punya satu rencana aksi. Popup Input Rencana Aksi menampilkan catatan & rekomendasi LHE 2025 (`assets/data/pengingat-lhe.json`, dibangun dengan `python3 tools/build_rb_pemda.py pengingat <LKE.pdf> 2025`).
 
 ## Sumber data awal
 

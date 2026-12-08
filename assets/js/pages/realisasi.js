@@ -98,7 +98,7 @@ export function render(el, ctx) {
   const log = db.all('imporLog').slice(-1)[0];
 
   el.innerHTML = `
-  ${pageHead('Realisasi RB', `Realisasi RB ${jenis === 'general' ? 'General' : 'Tematik'}`, `Rencana aksi yang disetujui beserta realisasi output dan anggaran dari Sinergi (hanya baca). Data Sinergi terakhir: ${fmtDate(log?.tanggal)}.`,
+  ${pageHead('Realisasi RB', `Realisasi Renaksi ${jenis === 'general' ? 'General' : 'Tematik'}`, `Rencana aksi yang disetujui beserta realisasi output dan anggaran dari Sinergi (hanya baca). Data Sinergi terakhir: ${fmtDate(log?.tanggal)}.`,
     '<button class="btn outline" id="btn-xlsx">Unduh tabel (.xlsx)</button>')}
   <section class="card pad-s" aria-label="Filter"><div class="filters">
     <label class="field">Triwulan<select id="tw"><option value="semua">Semua triwulan</option>${[1, 2, 3, 4].map((n) => `<option value="${n}" ${String(n) === String(f.tw) ? 'selected' : ''}>Triwulan ${TW_LABEL[n - 1]}</option>`).join('')}</select></label>

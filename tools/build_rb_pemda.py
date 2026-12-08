@@ -78,7 +78,27 @@ def save(d):
     print('ditulis', os.path.relpath(OUT), '·', len(d['lke']), 'LKE ·', len(d['lhe']), 'LHE')
 
 
+def pengingat(pdf, tahun):
+    """Catatan & rekomendasi LHE per indikator RB General -> assets/data/pengingat-lhe.json
+    (dipakai popup Input Rencana Aksi di RB Umum). Dicocokkan lewat nama indikator."""
+    seed = json.load(open(os.path.join(os.path.dirname(OUT), 'seed.json'), encoding='utf-8'))
+    norm = lambda t: re.sub(r'\s+', ' ', re.sub(r'[^a-z0-9 ]', ' ', t.lower())).strip()
+    baris = {norm(r['indikator']): r for r in parse(pdf, catatan=True) if r['komponen'] == 'RB General'}
+    items = {}
+    for i in seed['indikator']:
+        r = baris.get(norm(i['nama']))
+        if r and (r['catatan'] or r['rekomendasi']):
+            items[i['id']] = {'no': r['no'], 'catatan': r['catatan'], 'rekomendasi': r['rekomendasi']}
+    out = os.path.join(os.path.dirname(OUT), 'pengingat-lhe.json')
+    with open(out, 'w', encoding='utf-8') as f:
+        json.dump({'tahun': tahun, 'sumber': f'LKE RB {tahun} Provinsi Kalimantan Selatan', 'items': items}, f, ensure_ascii=False, indent=1)
+    print('ditulis', os.path.relpath(out), '·', len(items), 'indikator')
+
+
 if __name__ == '__main__':
+    if sys.argv[1] == 'pengingat':
+        pengingat(sys.argv[2], int(sys.argv[3]))
+        sys.exit()
     d = load()
     if sys.argv[1] == 'lke':
         pemda, tahun, pdf = sys.argv[2], int(sys.argv[3]), sys.argv[4]

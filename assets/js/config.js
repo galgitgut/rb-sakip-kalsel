@@ -14,7 +14,8 @@ export const FIREBASE_CONFIG = {
 };
 
 export const APP = {
-  nama: 'RB–SAKIP Terpadu',
+  nama: 'KaRamBa RB',
+  tagline: 'Kanal Aplikasi RB Kalsel',
   instansi: 'Pemerintah Provinsi Kalimantan Selatan',
   pengelola: 'Biro Organisasi Sekretariat Daerah Provinsi Kalimantan Selatan',
   tahun: 2026,

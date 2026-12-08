@@ -171,7 +171,33 @@ PEMBAGIAN = {
 
 PBKDF2_ITER = 100_000
 DEMO_PW_ADMIN = "admin2026"   # akun uji coba prototipe — ganti setelah login
-DEMO_PW_PD = "demo2026"
+RAHASIA = ROOT / "tools" / ".akun-rahasia.json"  # TIDAK dikirim ke GitHub (.gitignore)
+
+
+def pw_pd(pid):
+    """Password awal akun PD: acak, disimpan lokal di tools/.akun-rahasia.json agar tetap sama saat seed dibangun ulang."""
+    data = json.loads(RAHASIA.read_text()) if RAHASIA.exists() else {}
+    if pid not in data:
+        abc = "abcdefghjkmnpqrstuvwxyz23456789"
+        data[pid] = "".join(secrets.choice(abc) for _ in range(10))
+        RAHASIA.write_text(json.dumps(data, indent=1))
+    return data[pid]
+
+
+# Contoh isian RB Umum (Indikator > Isu > Rencana Aksi), ikut "isi ulang data contoh".
+CONTOH_ISU = [
+    {"id": "isu-c1", "indikatorId": "G01", "pdId": "biro-org", "teks": "Indikator output rencana aksi belum sepenuhnya menggambarkan sasaran RB General.", "urut": 1, "dibuat": "2026-12-01"},
+    {"id": "isu-c2", "indikatorId": "G01", "pdId": "biro-org", "teks": "Rencana aksi belum sepenuhnya didukung anggaran yang memadai.", "urut": 2, "dibuat": "2026-12-01"},
+]
+CONTOH_RB_UMUM = [
+    {"id": "rbu-c1", "isuId": "isu-c1", "indikatorId": "G01", "pdId": "biro-org", "urut": 1,
+     "rencanaAksi": "Mereviu indikator output seluruh rencana aksi RB General bersama perangkat daerah pengampu.",
+     "outputs": [{"indikator": "Dokumen hasil reviu rencana aksi", "satuan": "dokumen", "target": [0, 1, 0, 1], "anggaran": 25000000}]},
+    {"id": "rbu-c2", "isuId": "isu-c2", "indikatorId": "G01", "pdId": "biro-org", "urut": 1,
+     "rencanaAksi": "Mengusulkan penandaan anggaran rencana aksi RB dalam rapat penganggaran TAPD.",
+     "outputs": [{"indikator": "Rencana aksi RB yang terpetakan anggarannya", "satuan": "%", "target": [25, 50, 75, 100], "anggaran": 15000000},
+                 {"indikator": "Rapat koordinasi penganggaran RB", "satuan": "kali", "target": [1, 1, 1, 1], "anggaran": 10000000}]},
+]
 
 
 def hash_pw(pw, salt, it=PBKDF2_ITER):
@@ -369,15 +395,21 @@ def main(path_general, path_tematik):
         tid += 1
 
     data["subkegiatan"] = subkeg
-    data["tag"] = tags
-    data["permasalahan"] = permasalahan
+    # Data rencana aksi dikosongkan. Contohnya disimpan terpisah dan bisa diisi ulang dari
+    # Admin -> Impor Sinergi & Data -> "Isi ulang data contoh rencana aksi".
+    contoh = {"tag": tags, "permasalahan": permasalahan, "isu": CONTOH_ISU, "rbUmum": CONTOH_RB_UMUM}
+    (ROOT / "assets" / "data" / "contoh-renaksi.json").write_text(json.dumps(contoh, ensure_ascii=False, indent=1), encoding="utf-8")
+    data["tag"] = []
+    data["permasalahan"] = []
+    data["isu"] = []
+    data["rbUmum"] = []
     data["infografis"] = [
         {"id": "ig1", "judul": "Capaian RB Triwulan III 2026", "kategori": "Rilis capaian", "tanggal": "2026-10-20", "alt": "Contoh infografis capaian RB triwulan III", "gambar": "", "tampil": True},
         {"id": "ig2", "judul": "Apa itu RB General dan RB Tematik?", "kategori": "Penjelasan", "tanggal": "2026-09-02", "alt": "Contoh infografis penjelasan RB", "gambar": "", "tampil": True},
         {"id": "ig3", "judul": "Langkah Pemprov menurunkan kemiskinan", "kategori": "RB Tematik", "tanggal": "2026-08-15", "alt": "Contoh infografis RB Tematik kemiskinan", "gambar": "", "tampil": True},
     ]
-    data["pengguna"] = [akun("u-admin", "admin", "Administrator (Biro Organisasi)", "admin", None, DEMO_PW_ADMIN)] + [
-        akun(f"u-{pid}", pid, full, "pd", pid, DEMO_PW_PD) for pid, _s, full in PD
+    data["pengguna"] = [akun("u-admin", "admin", "Admin", "admin", None, DEMO_PW_ADMIN)] + [
+        dict(akun(f"u-{pid}", pid, full, "pd", pid, pw_pd(pid)), wajibGanti=True) for pid, _s, full in PD
     ]
     data["imporLog"] = [
         {"id": "log1", "tanggal": "2026-10-14", "periode": "Realisasi s.d. Triwulan III", "baris": len(subkeg), "oleh": "Admin (seed)"},

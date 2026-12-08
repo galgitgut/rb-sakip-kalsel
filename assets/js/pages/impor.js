@@ -68,6 +68,10 @@ export function render(el, ctx) {
         <button class="btn outline" id="btn-tpl">Unduh template berisi data saat ini</button></section>
       <section class="card"><h2>Riwayat impor</h2>
         ${log.slice().reverse().map((l) => `<div class="stack" style="gap:2px;padding:8px 0;border-top:1px solid var(--line-soft)"><b class="small">${esc(l.periode)}</b><span class="xs muted">${fmtDate(l.tanggal)} · ${l.baris} baris · ${esc(l.oleh)}</span></div>`).join('')}</section>
+      <section class="card"><h2>Data contoh rencana aksi</h2>
+        <p class="small muted" style="margin:0">Saat ini: ${db.all('tag').length} tag RB General, ${db.all('permasalahan').length} permasalahan Tematik, ${db.all('isu').length} isu RB Umum, ${db.all('rbUmum').length} rencana aksi RB Umum.</p>
+        <p class="small muted" style="margin:0">Isi ulang memuat contoh dari template RB Tematik 2026, tag dummy RB General, dan contoh RB Umum. Isian rencana aksi yang ada sekarang akan <b>diganti</b>.</p>
+        <div class="inline"><button class="btn outline" id="btn-contoh">Isi ulang data contoh</button><button class="btn secondary" id="btn-kosong">Kosongkan</button></div></section>
       <section class="card"><h2>Data prototipe</h2>
         <p class="small muted" style="margin:0">Kembalikan seluruh data di browser ini ke data awal (semua perubahan uji coba hilang).</p>
         <button class="btn danger" id="btn-reset">Reset data prototipe</button></section>
@@ -89,6 +93,14 @@ export function render(el, ctx) {
     await db.saveMany('subkegiatan', [...hasil.upd, ...hasil.baru]);
     await db.save('imporLog', { tanggal: today(), periode: hasil.periode, baris: hasil.upd.length + hasil.baru.length, oleh: 'Admin' });
     toast('Data Sinergi diperbarui'); hasil = null; ctx.rerender();
+  });
+  el.querySelector('#btn-contoh').addEventListener('click', async () => {
+    if (!confirm('Isi ulang data contoh? Semua isian rencana aksi saat ini (General, Tematik, RB Umum) akan diganti.')) return;
+    try { await db.isiUlangContoh(); toast('Data contoh rencana aksi dimuat'); ctx.rerender(); } catch (e) { toast(e.message); }
+  });
+  el.querySelector('#btn-kosong').addEventListener('click', async () => {
+    if (!confirm('Kosongkan semua isian rencana aksi (General, Tematik, RB Umum)?')) return;
+    await db.kosongkanRenaksi(); toast('Data rencana aksi dikosongkan'); ctx.rerender();
   });
   el.querySelector('#btn-reset').addEventListener('click', async () => {
     if (!confirm('Reset semua data prototipe di browser ini ke data awal?')) return;

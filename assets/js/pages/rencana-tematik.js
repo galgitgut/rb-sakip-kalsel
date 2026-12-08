@@ -62,7 +62,7 @@ export function render(el, ctx) {
   if (ctx.user.role === 'pd' && f._init !== ctx.user.pdId) { f.pd = pds.includes(ctx.user.pdId) ? ctx.user.pdId : ''; f._init = ctx.user.pdId; }
 
   el.innerHTML = `
-  ${pageHead('RB Tematik', 'Tabel Rencana Aksi Tematik', 'Seluruh tema, indikator roadmap, permasalahan, dan rencana aksinya. <b>Konsep Tematik masih sementara.</b>',
+  ${pageHead('Renaksi Tematik', 'Tabel Rencana Aksi Tematik', 'Seluruh tema, indikator roadmap, permasalahan, dan rencana aksinya. <b>Konsep Tematik masih sementara.</b>',
     '<button class="btn outline" id="btn-xlsx">Unduh tabel (.xlsx)</button>')}
   <section class="card pad-s" aria-label="Filter"><div class="filters">
     <label class="field wide">Cari<input type="search" id="q" value="${esc(f.q)}" placeholder="Tema, indikator, permasalahan, rencana aksi…"></label>

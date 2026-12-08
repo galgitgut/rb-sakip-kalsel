@@ -49,7 +49,7 @@ export function render(el, ctx) {
   const pdId = ctx.user.pdId;
   const inds = db.where('akses', (a) => a.pdId === pdId && a.isiTematik).map((a) => db.get('indikator', a.indikatorId)).filter((i) => i && i.jenis === 'tematik');
   if (!inds.length) {
-    el.innerHTML = `${pageHead('PD Pengampu · Langkah 4', 'RB Tematik', '')}<div class="note info">Akun ini tidak mengampu tema RB Tematik. Rencana aksi RB General diisi di menu <a href="#/rb-general/tagging">RB General → Tagging Sub Kegiatan</a>.</div>`;
+    el.innerHTML = `${pageHead('PD Pengampu · Langkah 4', 'Isian Renaksi Tematik', '')}<div class="note info">Akun ini tidak mengampu tema RB Tematik. Rencana aksi RB General diisi di menu <a href="#/rb-general/tagging">RB General → Tagging Sub Kegiatan</a>.</div>`;
     return;
   }
   if (!inds.some((i) => i.id === selInd)) { selInd = inds[0].id; selPm = null; }
@@ -61,7 +61,7 @@ export function render(el, ctx) {
   const used = new Set(db.where('tag', (t) => t.indikatorId === selInd && t.pdId === pdId).map((t) => t.fokus));
 
   el.innerHTML = `
-  ${pageHead('PD Pengampu · Langkah 4', 'RB Tematik', '', `<label class="field" style="flex-direction:row;align-items:center;gap:8px">Indikator roadmap
+  ${pageHead('PD Pengampu · Langkah 4', 'Isian Renaksi Tematik', '', `<label class="field" style="flex-direction:row;align-items:center;gap:8px">Indikator roadmap
     <select id="sel-ind">${inds.map((i) => `<option value="${i.id}" ${i.id === selInd ? 'selected' : ''}>${esc(i.tema)} — ${esc(i.nama)}</option>`).join('')}</select></label>`)}
   <div class="note warn"><b>Konsep sementara.</b> Alur RB Tematik akan dikonfirmasi ulang saat aplikasi mencapai &gt;70%. Isian awal diambil dari template RB Tematik 2026; sub kegiatan Sinergi masih dummy.</div>
   <section class="inline" style="gap:12px;align-items:stretch">

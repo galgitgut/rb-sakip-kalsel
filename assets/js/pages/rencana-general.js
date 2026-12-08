@@ -90,7 +90,7 @@ export function render(el, ctx) {
   if (ctx.user.role === 'pd' && f._init !== ctx.user.pdId) { f.pd = pds.includes(ctx.user.pdId) ? ctx.user.pdId : ''; f._init = ctx.user.pdId; }
 
   el.innerHTML = `
-  ${pageHead('RB General', 'Tabel Rencana Aksi General', 'Semua indikator beserta target, baseline, dan rencana aksi hasil tagging sub kegiatan. Gunakan filter untuk mempersempit.',
+  ${pageHead('Renaksi General', 'Tabel Rencana Aksi General', 'Semua indikator beserta target, baseline, dan rencana aksi hasil tagging sub kegiatan. Gunakan filter untuk mempersempit.',
     '<button class="btn outline" id="btn-xlsx">Unduh tabel (.xlsx)</button>')}
   <section class="card pad-s" aria-label="Filter"><div class="filters">
     <label class="field wide">Cari indikator<input type="search" id="q" value="${esc(f.q)}" placeholder="Nomor, nama, atau sub komponen…"></label>

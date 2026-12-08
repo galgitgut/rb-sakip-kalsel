@@ -4,8 +4,9 @@ import { APP } from './config.js';
 import { logout, changeMyPassword, MIN_PW } from './auth.js';
 
 export const NAV = [
-  { key: 'rb-general', label: 'RB General', roles: ['admin', 'pd'] },
-  { key: 'rb-tematik', label: 'RB Tematik', roles: ['admin', 'pd'] },
+  { key: 'rb-general', label: 'Renaksi General', roles: ['admin', 'pd'] },
+  { key: 'rb-tematik', label: 'Renaksi Tematik', roles: ['admin', 'pd'] },
+  { key: 'rb-umum', label: 'RB Umum', roles: ['admin', 'pd'] },
   { key: 'realisasi', label: 'Realisasi RB', roles: ['admin', 'pd'] },
   { key: 'admin', label: 'Admin', roles: ['admin'] },
 ];
@@ -16,15 +17,24 @@ export const LOGO = '<img class="mark" src="assets/img/logo-rb-192.png" width="5
 export const PUBLIC_PAGES = [['beranda', 'index.html', 'Beranda'], ['rb-pemda', 'rb-pemda.html', 'RB Pemda Kalsel']];
 
 // active: 'beranda', 'rb-pemda', atau salah satu key NAV
+const brand = () => `<a class="logo" href="index.html">${LOGO}<span class="brand"><b>${esc(APP.nama)}</b><span>${esc(APP.tagline)}</span></span></a>`;
+const link = ([k, href, l], active) => `<a href="${href}" ${active === k ? 'aria-current="page"' : ''}>${l}</a>`;
+
+// Akun PD: "RB Pemda Kalsel" dipisah dari deretan menu, menjadi tombol sendiri di paling kanan.
+// Admin: tetap di deretan menu.
 export function topbarHtml(user, active) {
   const items = NAV.filter((n) => n.roles.includes(user.role));
+  const pisah = user.role !== 'admin';
+  const pub = pisah ? PUBLIC_PAGES.filter(([k]) => k !== 'rb-pemda') : PUBLIC_PAGES;
+  const pemda = PUBLIC_PAGES.find(([k]) => k === 'rb-pemda');
   return `<header class="topbar"><div class="in">
-    <a class="logo" href="index.html">${LOGO}<b>${esc(APP.nama)}</b></a>
+    ${brand()}
     <nav class="topnav" aria-label="Menu utama">
-      ${PUBLIC_PAGES.map(([k, href, l]) => `<a href="${href}" ${active === k ? 'aria-current="page"' : ''}>${l}</a>`).join('')}
+      ${pub.map((p) => link(p, active)).join('')}
       ${items.map((n) => `<a href="app.html#/${n.key}" ${n.key === active ? 'aria-current="page"' : ''}>${esc(n.label)}</a>`).join('')}
     </nav>
-    <div class="userbox"><span><span class="muted">Masuk sebagai</span><b>${esc(user.role === 'admin' ? user.nama : `${user.username} · ${user.singkatan || user.nama}`)}</b></span>
+    ${pisah ? `<nav class="topnav solo" aria-label="RB Pemda Kalsel">${link(pemda, active)}</nav>` : ''}
+    <div class="userbox"><span title="Masuk sebagai ${esc(user.role === 'admin' ? user.nama : `${user.username} · ${user.nama}`)}"><span class="muted">Masuk sebagai</span><b>${esc(user.role === 'admin' ? user.nama : user.singkatan || user.username)}</b></span>
       <button type="button" class="btn secondary small" data-act="pw">Ganti password</button>
       <button type="button" class="btn secondary small" data-act="logout">Keluar</button></div>
   </div></header>`;
@@ -32,8 +42,8 @@ export function topbarHtml(user, active) {
 
 export function publicHeaderHtml(active = 'beranda') {
   return `<header class="pub-head"><div class="wrap">
-    <a class="logo" href="index.html">${LOGO}<span style="display:flex;flex-direction:column;line-height:18px"><b style="font-size:16px">${esc(APP.nama)}</b><span class="xs muted">${esc(APP.instansi)}</span></span></a>
-    <nav class="topnav" aria-label="Menu utama">${PUBLIC_PAGES.map(([k, href, l]) => `<a href="${href}" ${active === k ? 'aria-current="page"' : ''}>${l}</a>`).join('')}</nav>
+    ${brand()}
+    <nav class="topnav" aria-label="Menu utama">${PUBLIC_PAGES.map((p) => link(p, active)).join('')}</nav>
     <a class="btn" href="app.html">Masuk</a>
   </div></header>`;
 }

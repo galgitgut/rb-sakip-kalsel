@@ -14,6 +14,7 @@ LABEL = {
     'No.': 'no', 'Komponen': 'komponen', 'Sub Komponen': 'subkomponen',
     'Indikator Penilaian': 'indikator', 'Bobot': 'bobot', 'Target Baik': 'target',
     'Skor': 'skor', 'Skor Index': 'skorIndex', 'Capaian Index': 'capaian',
+    'Catatan': 'catatan', 'Rekomendasi': 'rekomendasi',
 }
 NUM = ('bobot', 'target', 'skor', 'skorIndex', 'capaian')
 
@@ -42,7 +43,7 @@ def num(s):
         return None
 
 
-def parse(path):
+def parse(path, catatan=False):
     rows = []
     cols = None  # list of (key, x0, x1)
     with pdfplumber.open(path) as pdf:
@@ -93,7 +94,7 @@ def parse(path):
     out = []
     for r in rows:
         d = {'no': r['no']}
-        for k in ('komponen', 'subkomponen', 'indikator'):
+        for k in ('komponen', 'subkomponen', 'indikator') + (('catatan', 'rekomendasi') if catatan else ()):
             d[k] = re.sub(r'\s+', ' ', r.get(k, '')).strip()
         for k in NUM:
             d[k] = num(r.get(k)) if k in r or any(c[0] == k for c in cols) else None

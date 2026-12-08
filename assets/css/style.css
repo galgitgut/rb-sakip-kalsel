@@ -284,3 +284,41 @@ table.grid.ra tr.sum td { border-top: 2px solid var(--line); }
 .filters .field { min-width: 0; }
 .filters .field select { width: 100%; min-width: 0; }
 table.grid.lke tr.indeks td { background: var(--primary-dark); color: #fff; font-weight: 800; font-size: 15px; border-color: var(--primary-dark); }
+/* merek aplikasi */
+.logo .brand { display: flex; flex-direction: column; line-height: 18px; }
+.logo .brand b { font-size: 18px; line-height: 22px; font-weight: 800; color: var(--primary-dark); }
+.logo .brand span { font-size: 12px; color: var(--muted); }
+.topnav.solo { margin-left: auto; }
+
+/* ---------- RB Umum ---------- */
+.isu { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; background: #FCFDFC; }
+.isu-head { display: flex; gap: 12px; align-items: flex-start; }
+.isu-head p { margin: 0; flex: 1 1 auto; font-weight: 600; line-height: 22px; }
+.isu-n { flex: none; font-size: 12px; font-weight: 800; color: #fff; background: var(--primary); border-radius: 999px; padding: 2px 10px; margin-top: 1px; }
+dialog.wide { width: min(1000px, calc(100vw - 32px)); }
+dialog.wide .dlg { padding: 0; gap: 0; max-height: calc(100vh - 48px); }
+.dlg-head { padding: 20px 24px 16px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px; }
+.dlg-body { padding: 20px 24px; overflow-y: auto; }
+.dlg-foot { padding: 14px 24px; border-top: 1px solid var(--line); display: flex; gap: 10px; background: var(--ground); }
+.isu-row { display: flex; gap: 10px; align-items: flex-end; }
+.isu-row .field { flex: 1 1 auto; }
+.ra-info { border-left: 4px solid var(--primary); background: var(--primary-tint); border-radius: 10px; padding: 12px 16px; font-size: 14px; line-height: 22px; }
+.ra-ping { background: #FFF8E1; border: 1px solid #F4DFA0; border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.ping-title { color: #7A5A00; font-size: 14px; }
+.ping-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.ping-grid > div { display: flex; flex-direction: column; gap: 6px; }
+.ping-box { background: #fff; border: 1px solid #F0E3BC; border-radius: 8px; padding: 10px 12px; font-size: 13px; line-height: 20px; max-height: 180px; overflow-y: auto; white-space: pre-line; }
+.ra-form { border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px; background: #FAFBFA; }
+.out-block { border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 10px; background: #fff; }
+.out-grid1 { display: grid; gap: 12px; grid-template-columns: 3fr 1fr; }
+.out-grid1.half { grid-template-columns: 1fr 1fr; }
+.out-grid2 { display: grid; gap: 12px; grid-template-columns: repeat(5, 1fr); }
+.out-grid2 input[readonly], .out-grid1 input[readonly] { background: var(--ground); }
+@media (max-width: 640px) { .out-grid1, .out-grid1.half { grid-template-columns: 1fr; } .out-grid2 { grid-template-columns: repeat(2, 1fr); } }
+.link-danger { background: none; border: 0; color: var(--red); font: inherit; font-size: 13px; cursor: pointer; padding: 6px 0; min-height: 32px; }
+.link-danger:hover { text-decoration: underline; }
+.req { color: var(--red); }
+.out-grid1 > .field, .out-grid2 > .field { min-width: 0; }
+.out-grid1 input, .out-grid2 input { width: 100%; min-width: 0; }
+.topbar .in { gap: 8px 12px; }
+.topnav.solo + .userbox { margin-left: 0; }
