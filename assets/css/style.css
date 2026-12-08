@@ -322,3 +322,6 @@ dialog.wide .dlg { padding: 0; gap: 0; max-height: calc(100vh - 48px); }
 .out-grid1 input, .out-grid2 input { width: 100%; min-width: 0; }
 .topbar .in { gap: 8px 12px; }
 .topnav.solo + .userbox { margin-left: 0; }
+.peta-sub { display: inline-block; font-size: 18px; line-height: 26px; font-weight: 600; color: var(--primary-dark); margin-bottom: 4px; }
+.page-head .eyebrow:empty { display: none; }
+@media (max-width: 1500px) { .topnav a { padding: 0 12px; } .userbox > span > .muted { display: none; } }

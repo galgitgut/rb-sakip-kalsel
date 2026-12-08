@@ -6,7 +6,7 @@ import { logout, changeMyPassword, MIN_PW } from './auth.js';
 export const NAV = [
   { key: 'rb-general', label: 'Renaksi General', roles: ['admin', 'pd'] },
   { key: 'rb-tematik', label: 'Renaksi Tematik', roles: ['admin', 'pd'] },
-  { key: 'rb-umum', label: 'RB Umum', roles: ['admin', 'pd'] },
+  { key: 'rb-umum', label: 'PETA Banua', roles: ['admin', 'pd'] },
   { key: 'realisasi', label: 'Realisasi RB', roles: ['admin', 'pd'] },
   { key: 'admin', label: 'Admin', roles: ['admin'] },
 ];

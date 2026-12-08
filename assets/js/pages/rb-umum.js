@@ -1,4 +1,4 @@
-// RB Umum: isian manual per indikator RB General yang diampu.
+// PETA Banua (Pemetaan Isu dan Tantangan Aktual Banua; sebelumnya "RB Umum"): isian manual per indikator RB General yang diampu.
 // Alur: Indikator > Isu Strategis/Bottleneck > Rencana Aksi (tiap isu minimal satu rencana aksi)
 //       > Indikator Output (satuan, target TW I–IV, jumlah anggaran).
 // Koleksi: isu { id, indikatorId, pdId, teks, urut, dibuat }
@@ -28,7 +28,7 @@ export function render(el, ctx) {
   const inds = indikatorSaya(user);
 
   if (!inds.length) {
-    el.innerHTML = `${pageHead('RB Umum', 'Isu Strategis & Rencana Aksi', '')}<div class="note info">Akun ini belum mengampu indikator RB General. Hubungi admin.</div>`;
+    el.innerHTML = `${pageHead('', 'PETA Banua', '<span class="peta-sub">Pemetaan Isu dan Tantangan Aktual Banua</span>')}<div class="note info">Akun ini belum mengampu indikator RB General. Hubungi admin.</div>`;
     return;
   }
   const semuaIsu = inds.flatMap((i) => isuOf(i.id, pdId));
@@ -36,9 +36,8 @@ export function render(el, ctx) {
   const pdList = [...new Set(db.all('isu').map((x) => x.pdId))];
 
   el.innerHTML = `
-  ${pageHead('RB Umum', 'Isu Strategis & Rencana Aksi',
-    admin ? 'Isian manual PD pengampu: isu strategis/bottleneck per indikator dan rencana aksinya. Halaman ini hanya baca untuk admin.'
-      : 'Isian manual untuk indikator yang Anda ampu. Tuliskan isu strategis/bottleneck, lalu susun rencana aksi untuk <b>setiap</b> isu.',
+  ${pageHead('', 'PETA Banua', '<span class="peta-sub">Pemetaan Isu dan Tantangan Aktual Banua</span><br>' + (admin ? 'Isian manual PD pengampu: isu strategis/bottleneck per indikator dan rencana aksinya. Halaman ini hanya baca untuk admin.'
+      : 'Isian manual untuk indikator yang Anda ampu. Tuliskan isu strategis/bottleneck, lalu susun rencana aksi untuk <b>setiap</b> isu.'),
     admin ? '' : '<button class="btn" id="btn-isu">+ Tambah Isu</button>')}
   <div class="inline" style="justify-content:space-between">
     <span class="small muted">${inds.length} indikator · ${semuaIsu.length} isu · ${semuaIsu.length - tanpaRa} isu sudah punya rencana aksi${tanpaRa ? ` · <b class="t-low">${tanpaRa} isu belum punya rencana aksi</b>` : ''}</span>
@@ -96,7 +95,7 @@ const isuRow = (n, v = '') => `<div class="isu-row"><label class="field">Isu ${n
 
 function isuDialog(ctx, inds, indId) {
   const dlg = openDialog(`<form method="dialog" class="dlg">
-    <div class="dlg-head"><span class="eyebrow">RB Umum</span><h2>Isu Strategis/Bottleneck pada indikator</h2></div>
+    <div class="dlg-head"><span class="eyebrow">PETA Banua</span><h2>Isu Strategis/Bottleneck pada indikator</h2></div>
     <div class="dlg-body stack" style="gap:14px">
       <label class="field">Indikator<select name="indikator" required>${inds.map((i) => `<option value="${i.id}" ${i.id === indId ? 'selected' : ''}>${i.no}. ${esc(i.nama)}</option>`).join('')}</select></label>
       <div id="isu-list" class="stack" style="gap:12px">${isuRow(1)}</div>
@@ -175,7 +174,7 @@ async function raDialog(ctx, isu) {
   const bolehTarget = bolehIsiTarget(ctx.user, ind.id);
 
   const dlg = openDialog(`<form method="dialog" class="dlg" novalidate>
-    <div class="dlg-head"><span class="eyebrow">RB Umum · RB General</span><h2>Input Rencana Aksi</h2></div>
+    <div class="dlg-head"><span class="eyebrow">PETA Banua · RB General</span><h2>Input Rencana Aksi</h2></div>
     <div class="dlg-body stack" style="gap:16px">
       <div class="ra-info"><b>No:</b> ${ind.no}<br><b>Komponen:</b> RB General<br><b>Sub Komponen:</b> ${esc(ind.kelompok)}<br><b>Indikator:</b> ${esc(ind.nama)}<br><b>Isu ${nIsu}:</b> ${esc(isu.teks)}</div>
       ${p ? `<div class="ra-ping"><b class="ping-title">📌 Pengingat dari hasil evaluasi (LHE ${ping.tahun})</b>

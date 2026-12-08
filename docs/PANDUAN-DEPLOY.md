@@ -61,7 +61,7 @@ Dipakai bila repositori harus privat, atau saat masuk tahap 2.
 3. **Keluar** → masuk sebagai admin → **Admin → Verifikasi Tag** → centang semua → setujui.
 4. Lihat hasilnya di **Renaksi General → Tabel Rencana Aksi**, **Realisasi RB**, dan **Beranda**.
 5. **Admin → Ekspor KemenPANRB** → unduh file per indikator lalu buka di Excel.
-6. Untuk mencoba Renaksi Tematik, masuk sebagai `bappeda` → **Renaksi Tematik → Isian Renaksi Tematik**. Untuk RB Umum, buka menu **RB Umum** → **+ Tambah Isu** → **Input Rencana Aksi**.
+6. Untuk mencoba Renaksi Tematik, masuk sebagai `bappeda` → **Renaksi Tematik → Isian Renaksi Tematik**. Untuk PETA Banua, buka menu **PETA Banua** → **+ Tambah Isu** → **Input Rencana Aksi**.
 7. Coba **Admin → Pengguna** → *Tambah pengguna* atau *Reset password*, lalu login dengan akun itu.
 
 ## Hal penting di tahap 1

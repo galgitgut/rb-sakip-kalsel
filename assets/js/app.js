@@ -34,7 +34,7 @@ const SECTIONS = {
     ],
   },
   'rb-umum': {
-    label: 'RB Umum', roles: ALL, tabs: [
+    label: 'PETA Banua', roles: ALL, tabs: [
       { key: 'isian', label: 'Isu & Rencana Aksi', mod: rbUmum, roles: ALL },
     ],
   },
