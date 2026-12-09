@@ -27,6 +27,7 @@ Setelah login, Beranda memakai menu yang sama dengan aplikasi (tanpa tombol Masu
 - Admin bisa reset password, menonaktifkan/mengaktifkan akun, dan membuka akun yang terkunci.
 - Akun baru / hasil reset wajib mengganti password saat login pertama. Setiap pengguna bisa **Ganti password** dari menu atas.
 - Password disimpan sebagai hash PBKDF2-SHA256 + salt. 5 kali salah → akun terkunci 10 menit. Reset password / nonaktif mengeluarkan semua sesi akun itu.
+- **Sementara (uji coba): password ditangguhkan.** Login cukup dengan username terdaftar. Skema password tetap tersimpan; aktifkan lagi dengan `PASSWORD_DITANGGUHKAN = false` di `assets/js/config.js`.
 - Username akun PD = kode PD (mis. `diskominfo`, `biro-org`). Password awal dibagikan admin (tidak dicantumkan di repositori) dan wajib diganti saat login pertama.
 - Peran: **Admin** (verifikator, kelola pengguna & data) dan **PD** (termasuk Biro Organisasi sebagai pengampu indikator).
 - Data rencana aksi awal kosong. Contoh bisa dimuat ulang di **Admin → Impor Sinergi & Data → Isi ulang data contoh** (sumber: `assets/data/contoh-renaksi.json`).

@@ -3,7 +3,7 @@ import * as db from './data/store.js';
 import { currentUser, login } from './auth.js';
 import { esc, toast } from './util.js';
 import { topbarHtml, bindTopbar, passwordDialog } from './nav.js';
-import { APP } from './config.js';
+import { APP, PASSWORD_DITANGGUHKAN } from './config.js';
 
 import * as rencanaGeneral from './pages/rencana-general.js';
 import * as rencanaTematik from './pages/rencana-tematik.js';
@@ -70,10 +70,11 @@ function renderLogin(msg = '') {
     <div class="card" style="gap:18px">
       <img class="login-logo" src="assets/img/logo-rb-192.png" width="96" height="96" alt="Logo Reformasi Birokrasi Provinsi Kalimantan Selatan">
       <div class="stack" style="gap:4px"><span class="small muted">${esc(APP.tagline)} · ${esc(APP.instansi)}</span><h1 style="font-size:26px">Masuk ke ${esc(APP.nama)}</h1>
-        <p class="muted" style="margin:0">Gunakan username dan password yang diberikan admin Biro Organisasi.</p></div>
+        <p class="muted" style="margin:0">${PASSWORD_DITANGGUHKAN ? 'Mode uji coba: password sementara ditangguhkan. Cukup ketik username yang terdaftar.' : 'Gunakan username dan password yang diberikan admin Biro Organisasi.'}</p></div>
       <form id="f-login" class="stack" style="gap:14px" novalidate>
-        <label class="field">Username<input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
-        <label class="field">Password
+        <label class="field">Username<input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required ${PASSWORD_DITANGGUHKAN ? 'list="daftar-username"' : ''}></label>
+        ${PASSWORD_DITANGGUHKAN ? `<datalist id="daftar-username">${db.all('pengguna').filter((u) => u.aktif).map((u) => `<option value="${esc(u.username)}">${esc(u.nama)}</option>`).join('')}</datalist>` : ''}
+        <label class="field" ${PASSWORD_DITANGGUHKAN ? 'style="display:none"' : ''}>Password
           <span class="inline" style="flex-wrap:nowrap;gap:8px"><input name="password" type="password" autocomplete="current-password" required style="flex:1 1 auto;min-width:0">
           <button type="button" class="btn secondary small" id="btn-lihat" aria-pressed="false">Lihat</button></span></label>
         <p id="login-msg" class="note warn small" role="alert" style="margin:0;${msg ? '' : 'display:none'}">${esc(msg)}</p>
@@ -95,7 +96,7 @@ function renderLogin(msg = '') {
     btn.disabled = true; btn.textContent = 'Memeriksa…';
     try {
       const res = await login(fd.get('username'), fd.get('password'));
-      if (!res.ok) { renderLogin(res.msg); app.querySelector('input[name=username]').value = fd.get('username'); app.querySelector('input[name=password]').focus(); return; }
+      if (!res.ok) { renderLogin(res.msg); app.querySelector('input[name=username]').value = fd.get('username'); (PASSWORD_DITANGGUHKAN ? app.querySelector('input[name=username]') : app.querySelector('input[name=password]')).focus(); return; }
       const next = parseHash().sec ? location.hash : '#/' + defaultPath(res.user);
       history.replaceState(null, '', next);
       renderApp();

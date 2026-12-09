@@ -13,6 +13,10 @@ export const FIREBASE_CONFIG = {
   appId: '',
 };
 
+// SEMENTARA untuk uji coba: password DITANGGUHKAN. Login cukup dengan username terdaftar.
+// Skema password (hash, salt, kunci 5x salah, wajib ganti) tetap tersimpan dan aktif lagi bila diubah ke false.
+export const PASSWORD_DITANGGUHKAN = true;
+
 export const APP = {
   nama: 'KaRamBa RB',
   tagline: 'Kanal Aplikasi RB Kalsel',

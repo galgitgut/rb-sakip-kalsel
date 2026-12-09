@@ -6,6 +6,7 @@
 //
 // Bentuk user yang dipakai halaman: { id, username, nama, role: 'admin'|'pd', pdId, singkatan, wajibGanti }
 import * as db from './data/store.js';
+import { PASSWORD_DITANGGUHKAN } from './config.js';
 
 const SESI_KEY = 'rbsakip:sesi';
 const SESI_MS = 8 * 60 * 60 * 1000;      // 8 jam, diperpanjang setiap aktivitas
@@ -41,7 +42,7 @@ function writeSesi(s) {
 
 function toUser(u) {
   const pd = u.pdId ? db.get('pd', u.pdId) : null;
-  return { id: u.id, username: u.username, nama: u.nama, role: u.role, pdId: u.pdId || null, singkatan: pd?.singkatan || '', wajibGanti: !!u.wajibGanti };
+  return { id: u.id, username: u.username, nama: u.nama, role: u.role, pdId: u.pdId || null, singkatan: pd?.singkatan || '', wajibGanti: !PASSWORD_DITANGGUHKAN && !!u.wajibGanti };
 }
 
 // Butuh db.init() lebih dulu.
@@ -58,6 +59,13 @@ export function logout() { writeSesi(null); }
 
 export async function login(username, password) {
   const uname = String(username || '').trim().toLowerCase();
+  if (PASSWORD_DITANGGUHKAN) { // mode uji coba: cukup username terdaftar & aktif
+    const u = db.where('pengguna', (x) => x.username === uname)[0];
+    if (!u || !u.aktif) return { ok: false, msg: uname ? 'Username tidak terdaftar atau akun nonaktif.' : 'Isi username.' };
+    await db.save('pengguna', { ...u, loginTerakhir: new Date().toISOString() });
+    writeSesi({ uid: u.id, v: u.sesiVersi || 0, exp: Date.now() + SESI_MS });
+    return { ok: true, user: toUser(u) };
+  }
   if (!uname || !password) return { ok: false, msg: 'Isi username dan password.' };
   const u = db.where('pengguna', (x) => x.username === uname)[0];
   if (u && u.kunciSampai && Date.now() < u.kunciSampai) {
