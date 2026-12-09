@@ -325,3 +325,7 @@ dialog.wide .dlg { padding: 0; gap: 0; max-height: calc(100vh - 48px); }
 .peta-sub { display: inline-block; font-size: 18px; line-height: 26px; font-weight: 600; color: var(--primary-dark); margin-bottom: 4px; }
 .page-head .eyebrow:empty { display: none; }
 @media (max-width: 1500px) { .topnav a { padding: 0 12px; } .userbox > span > .muted { display: none; } }
+.up-grid { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); align-items: start; }
+.up-grid input[type=file] { padding: 10px; border: 1px dashed var(--line); border-radius: 10px; background: #fff; min-height: 48px; width: 100%; min-width: 0; }
+.up-grid select { width: 100%; min-width: 0; }
+.up-grid [aria-disabled="true"] { opacity: .55; }

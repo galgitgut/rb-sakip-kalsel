@@ -2,12 +2,19 @@
 
 `rb-pemda.html`: kumpulan LHE dan LKE Reformasi Birokrasi Pemerintah Provinsi dan 13 Kabupaten/Kota se-Kalimantan Selatan. Tidak perlu login.
 
-Alur pilihan: **Pemerintah daerah → Jenis data**
-- **LHE RB**: daftar file LHE per tahun (2017 s.d. tahun terbaru). Tahun tanpa file tampil "Belum ada file LHE".
-- **Data LKE → Tahun**: tabel No, Komponen, Sub Komponen, Indikator Penilaian, Bobot, Target Baik, Skor, Skor Index, Capaian Index. Catatan, rekomendasi, dan sanggah tidak dimuat. Kolom yang tidak ada di LKE tahun itu (mis. Target Baik & Capaian Index di 2023) tidak ditampilkan.
-- **Perbandingan data**: skor per tahun berjejer (bisa diganti Skor Index / Capaian Index). Tahun baru otomatis muncul di kolom paling kanan.
+Sub menu:
+- **LHE** (publik): pilih pemda → daftar file LHE per tahun (2017 s.d. tahun terbaru).
+- **LKE** (publik): pilih pemda → tahun → tabel No s.d. Capaian Index + baris Indeks RB. Tombol unduh file PDF/Excel LKE bila ada.
+- **Perbandingan LKE** (publik): pilih pemda → skor per tahun berjejer, RB General lalu RB Tematik, baris Indeks RB.
+- **Upload File** (hanya admin):
+  - LHE: pemda + tahun 2017–2027 + file **PDF** (file selain PDF ditolak; dicek ekstensi dan isi file).
+  - LKE: pemda + tahun 2023–2027 + **dua file berisi sama**: PDF dan Excel .xlsx. Excel dibaca otomatis (judul kolom No, Komponen, Sub Komponen, Indikator Penilaian, Bobot, Target Baik, Skor, Skor Index, Capaian Index) dan ditampilkan pratinjaunya.
+  - Perjanjian Kinerja: disiapkan, "segera hadir".
+  - File untuk pemda + tahun yang sama menimpa data lama setelah konfirmasi.
 
-Pilihan tersimpan di alamat halaman, misalnya `rb-pemda.html#pemda=prov-kalsel&data=lke&tahun=2025`, sehingga tautannya bisa dibagikan.
+**Prototipe:** file unggahan disimpan di IndexedDB browser yang mengunggah (`assets/js/data/berkas.js`), belum dibagi ke pengguna lain. Pada versi final, ganti fungsi di `berkas.js` dengan penyimpanan server.
+
+Pilihan tersimpan di alamat halaman, misalnya `rb-pemda.html#tab=lke&pemda=prov-kalsel&tahun=2025`.
 
 ## Data
 Semua data ada di `assets/data/rb-pemda.json`:

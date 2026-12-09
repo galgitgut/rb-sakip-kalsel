@@ -4,23 +4,29 @@ import { APP } from './config.js';
 import { esc, fmtNum, fmtDate, toast } from './util.js';
 import { currentUser } from './auth.js';
 import { topbarHtml, publicHeaderHtml, bindTopbar } from './nav.js';
-import { writeXlsx, downloadBlob } from './xlsx-lite.js';
+import { writeXlsx, downloadBlob, readXlsx } from './xlsx-lite.js';
+import * as berkas from './data/berkas.js';
 
 const hdr = document.getElementById('hdr');
 const root = document.getElementById('rbp');
 const TAHUN_LHE_AWAL = 2017;
 
-const JENIS = [['lhe', 'LHE RB (file laporan)'], ['lke', 'Data LKE'], ['banding', 'Perbandingan data']];
+const TAHUN_LKE_AWAL = 2023;
+const TAHUN_AKHIR = APP.tahun + 1; // pilihan tahun unggah s.d. 2027
+const MAX_MB = 20;
+const TABS = [['lhe', 'LHE'], ['lke', 'LKE'], ['banding', 'Perbandingan LKE'], ['upload', 'Upload File', 'admin']];
 const KOLOM = { bobot: 'Bobot', target: 'Target Baik', skor: 'Skor', skorIndex: 'Skor Index', capaian: 'Capaian Index' };
 const NILAI = [['skor', 'Skor'], ['skorIndex', 'Skor Index'], ['capaian', 'Capaian Index']];
 
-let D = null; // isi rb-pemda.json
-const st = { pemda: '', data: '', tahun: '', nilai: 'skor' };
+let D = null; // isi rb-pemda.json + file unggahan (berkas.js)
+let UP = []; // file unggahan di browser ini
+const st = { tab: 'lhe', pemda: '', tahun: '', nilai: 'skor' };
+const isAdmin = () => currentUser()?.role === 'admin';
 
 function renderHeader() {
   const user = currentUser();
   hdr.innerHTML = user ? topbarHtml(user, 'rb-pemda') : publicHeaderHtml('rb-pemda');
-  if (user) bindTopbar(hdr, { onLogout: renderHeader });
+  if (user) bindTopbar(hdr, { onLogout: () => { renderHeader(); render(); } });
 }
 
 // ---------- status di alamat (bisa dibagikan) ----------
@@ -30,14 +36,37 @@ function readHash() {
 }
 function writeHash() {
   const p = new URLSearchParams();
-  for (const [k, v] of Object.entries(st)) if (v && !(k === 'nilai' && v === 'skor')) p.set(k, v);
+  for (const [k, v] of Object.entries(st)) if (v && !(k === 'nilai' && v === 'skor') && !(k === 'tahun' && st.tab !== 'lke')) p.set(k, v);
   history.replaceState(null, '', `#${p}`);
 }
 
 // ---------- bantu ----------
 const nm = (id) => D.pemda.find((p) => p.id === id)?.nama || id;
-const lkeOf = (pemda) => D.lke.filter((l) => l.pemda === pemda).sort((a, b) => a.tahun - b.tahun);
-const lheOf = (pemda) => D.lhe.filter((l) => l.pemda === pemda);
+// Data bawaan (rb-pemda.json) digabung dengan unggahan; unggahan menimpa tahun yang sama.
+const upOf = (jenis, pemda, tahun) => UP.find((u) => u.key === berkas.keyOf(jenis, pemda, tahun));
+function lkeOf(pemda) {
+  const up = UP.filter((u) => u.jenis === 'lke-xlsx' && u.pemda === pemda && u.lke).map((u) => ({ pemda, tahun: u.tahun, ...u.lke, unggahan: true }));
+  const base = D.lke.filter((l) => l.pemda === pemda && !up.some((u) => u.tahun === l.tahun));
+  return [...base, ...up].sort((a, b) => a.tahun - b.tahun);
+}
+function lheOf(pemda) {
+  const up = UP.filter((u) => u.jenis === 'lhe' && u.pemda === pemda).map((u) => ({ pemda, tahun: u.tahun, file: u.url, nama: u.nama, tanggalUnggah: u.diunggah, unggahan: true }));
+  return [...D.lhe.filter((l) => l.pemda === pemda && !up.some((u) => u.tahun === l.tahun)), ...up];
+}
+// Kunci perbandingan (sama dengan tools/build_rb_pemda.py)
+const ALIAS = {
+  'tingkat maturitas sistem pengendalian intern pemerintah spip': 'tingkat maturitas spip',
+  'tingkat keberhasilan pembangunan zona integritas': 'tingkat keberhasilan pembangunan zi',
+  'nilai sitem akuntabilitas kinerja instansi pemerintah sakip': 'nilai sakip',
+  'tingkat implementasi kebijakan arsitektur sistem pemerintahan berbasis elektronik spbe': 'tingkat implementasi kebijakan arsitektur spbe',
+  'tingkat capaian sistem kerja untuk penyderhanaan birokrasi': 'tingkat capaian sistem kerja untuk penyederhanaan birokrasi',
+  'tindak lanjut rekomendasi bpk': 'tindak lanjut rekomendasi',
+};
+function kunci(komponen, indikator) {
+  let k = indikator.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+  k = ALIAS[k] || k;
+  return `${/tematik/i.test(komponen) ? 'T' : 'G'}:${k}`;
+}
 const indeksOf = (pemda, tahun) => D.indeks.find((x) => x.pemda === pemda && x.tahun === Number(tahun));
 const fmtV = (k, v) => (v === null || v === undefined ? '' : k === 'capaian' ? `${fmtNum(v, 2)}%` : fmtNum(v, 2));
 const sum = (a) => a.reduce((x, y) => x + (Number(y) || 0), 0);
@@ -69,7 +98,7 @@ function viewLhe() {
       const ix = indeksOf(st.pemda, t);
       if (!f) return `<li class="off"><span class="yr">${t}</span><span class="grow muted">Belum ada file LHE</span>${ix ? `<span class="small muted">Indeks RB ${fmtNum(ix.indeks)} (${esc(ix.predikat)})</span>` : ''}</li>`;
       return `<li><span class="yr">${t}</span>
-        <span class="grow"><b>LHE Reformasi Birokrasi Tahun ${t}</b><span class="xs muted">${[f.nomor && `Nomor ${esc(f.nomor)}`, f.tanggal && fmtDate(f.tanggal)].filter(Boolean).join(' · ')}</span></span>
+        <span class="grow"><b>LHE Reformasi Birokrasi Tahun ${t}</b><span class="xs muted">${[f.nomor && `Nomor ${esc(f.nomor)}`, f.tanggal && fmtDate(f.tanggal), f.unggahan && `Diunggah ${fmtDate(f.tanggalUnggah)} · tersimpan di browser ini`].filter(Boolean).join(' · ')}</span></span>
         ${ix ? `<span class="small">Indeks RB <b>${fmtNum(ix.indeks)}</b> · ${esc(ix.predikat)}</span>` : ''}
         <a class="btn small outline" href="${esc(f.file)}" target="_blank" rel="noopener">Buka PDF</a></li>`;
     }).join('')}</ul>
@@ -93,7 +122,9 @@ function viewLke() {
   }).join('');
   return `<section class="card" aria-labelledby="h-lke">
     <div class="row-between"><h2 id="h-lke">LKE RB ${l.tahun} · ${esc(nm(st.pemda))}</h2>
-      <button type="button" class="btn small outline" id="btn-xlsx">Unduh tabel (.xlsx)</button></div>
+      <span class="inline" style="gap:8px">${['lke-pdf', 'lke-xlsx'].map((j) => upOf(j, st.pemda, l.tahun)).filter(Boolean).map((u) => `<a class="btn small secondary" href="${u.url}" download="${esc(u.nama)}">File ${u.jenis === 'lke-pdf' ? 'PDF' : 'Excel'}</a>`).join('')}
+      <button type="button" class="btn small outline" id="btn-xlsx">Unduh tabel (.xlsx)</button></span></div>
+    ${l.unggahan ? '<p class="xs muted" style="margin:0">Data dari file unggahan (tersimpan di browser ini).</p>' : ''}
     <div class="lke-tiles">${tiles}${ix ? `<div class="lke-tile hl"><span class="xs">Indeks RB resmi (${esc(ix.sumber)})</span><b>${fmtNum(ix.indeks)}</b><span class="xs">Predikat ${esc(ix.predikat)} · General ${fmtNum(ix.general)} · Tematik ${fmtNum(ix.tematik)}</span></div>` : ''}</div>
     ${ix ? '<p class="xs muted" style="margin:0">Jumlah dari tabel LKE bisa berbeda dengan Indeks RB resmi karena penyesuaian bobot oleh KemenPANRB.</p>' : ''}
     <div class="table-scroll"><table class="grid lke" style="min-width:${640 + cols.length * 90}px">
@@ -165,7 +196,7 @@ function viewBanding() {
 // ---------- unduh ----------
 async function unduh() {
   const nama = nm(st.pemda);
-  if (st.data === 'lke') {
+  if (st.tab === 'lke') {
     const l = lkeOf(st.pemda).find((x) => String(x.tahun) === String(st.tahun));
     const head = ['No', 'Komponen', 'Sub Komponen', 'Indikator Penilaian', ...l.kolom.map((c) => KOLOM[c])];
     const rows = [head, ...l.baris.map((r) => [r.no, r.komponen, r.subkomponen, r.indikator, ...l.kolom.map((c) => r[c])])];
@@ -181,54 +212,251 @@ async function unduh() {
   }
 }
 
+// ---------- unggah file (admin) ----------
+const fmtUkuran = (b) => (b >= 1048576 ? `${fmtNum(b / 1048576, 1)} MB` : `${fmtNum(Math.max(1, Math.round(b / 1024)))} KB`);
+const ext = (f) => (f.name.split('.').pop() || '').toLowerCase();
+async function magic(f, n) { return new Uint8Array(await f.slice(0, n).arrayBuffer()); }
+
+async function cekPdf(f) {
+  if (!f) throw new Error('Pilih file PDF.');
+  const m = await magic(f, 5);
+  if (ext(f) !== 'pdf' || String.fromCharCode(...m) !== '%PDF-') throw new Error(`"${f.name}" ditolak: hanya file PDF yang diterima.`);
+  if (f.size > MAX_MB * 1048576) throw new Error(`"${f.name}" terlalu besar (maks ${MAX_MB} MB).`);
+}
+async function cekXlsx(f) {
+  if (!f) throw new Error('Pilih file Excel.');
+  if (ext(f) === 'xls') throw new Error(`"${f.name}" berformat .xls lama. Buka di Excel lalu simpan ulang sebagai .xlsx.`);
+  const m = await magic(f, 2);
+  if (ext(f) !== 'xlsx' || m[0] !== 0x50 || m[1] !== 0x4b) throw new Error(`"${f.name}" ditolak: hanya file Excel (.xlsx) yang diterima.`);
+  if (f.size > MAX_MB * 1048576) throw new Error(`"${f.name}" terlalu besar (maks ${MAX_MB} MB).`);
+}
+
+// Baca tabel LKE dari Excel: cari baris judul (No, Komponen, Sub Komponen, Indikator Penilaian, Bobot,
+// Target Baik, Skor, Skor Index, Capaian Index). Kolom Catatan/Rekomendasi/Sanggah diabaikan.
+function parseLkeRows(rows) {
+  const norm = (v) => String(v ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
+  const hi = rows.findIndex((r) => r && r.some((c) => norm(c).startsWith('indikator')) && r.some((c) => norm(c) === 'skor'));
+  if (hi < 0) throw new Error('Judul kolom LKE tidak ditemukan. Pastikan ada kolom "Indikator Penilaian" dan "Skor".');
+  const col = {};
+  rows[hi].forEach((c, i) => {
+    const h = norm(c);
+    if (/^no\.?$/.test(h)) col.no = i;
+    else if (h === 'komponen') col.komponen = i;
+    else if (h === 'sub komponen') col.subkomponen = i;
+    else if (h.startsWith('indikator')) col.indikator = i;
+    else if (h === 'bobot') col.bobot = i;
+    else if (h.startsWith('target')) col.target = i;
+    else if (h === 'skor') col.skor = i;
+    else if (h === 'skor index' || h === 'skor indeks') col.skorIndex = i;
+    else if (h.startsWith('capaian')) col.capaian = i;
+  });
+  if (col.no === undefined || col.indikator === undefined) throw new Error('Kolom "No" atau "Indikator Penilaian" tidak ditemukan.');
+  const num = (v) => {
+    if (v === null || v === undefined || v === '') return null;
+    if (typeof v === 'number') return v;
+    const s = String(v).replace('%', '').replace(/\s/g, '');
+    const n = Number(s.includes(',') && !s.includes('.') ? s.replace(',', '.') : s);
+    return Number.isFinite(n) ? n : null;
+  };
+  const baris = [];
+  let kom = '', sub = '';
+  for (const r of rows.slice(hi + 1)) {
+    if (!r) continue;
+    const no = num(r[col.no]);
+    if (!Number.isInteger(no)) continue;
+    kom = String(r[col.komponen] ?? '').trim() || kom;
+    sub = String(r[col.subkomponen] ?? '').trim() || sub;
+    const d = { no, komponen: kom, subkomponen: sub, indikator: String(r[col.indikator] ?? '').replace(/\s+/g, ' ').trim() };
+    for (const k of Object.keys(KOLOM)) d[k] = col[k] === undefined ? null : num(r[col[k]]);
+    d.kunci = kunci(d.komponen, d.indikator);
+    baris.push(d);
+  }
+  if (!baris.length) throw new Error('Tidak ada baris indikator yang terbaca.');
+  // Capaian Index berbentuk pecahan (0,98) diubah ke persen (98)
+  const cap = baris.map((b) => b.capaian).filter((v) => v !== null);
+  if (cap.length && cap.every((v) => v <= 1.0001)) baris.forEach((b) => { if (b.capaian !== null) b.capaian = Math.round(b.capaian * 10000) / 100; });
+  const kolom = Object.keys(KOLOM).filter((k) => baris.some((b) => b[k] !== null));
+  return { kolom, baris };
+}
+
+const pemdaSelect = (name, val = '') => `<select name="${name}" id="${name}" required><option value="">Pilih provinsi / kabupaten / kota…</option>
+  ${['provinsi', 'kota', 'kabupaten'].map((j) => `<optgroup label="${j[0].toUpperCase() + j.slice(1)}">${D.pemda.filter((p) => p.jenis === j).map((p) => `<option value="${p.id}" ${p.id === val ? 'selected' : ''}>${esc(p.nama)}</option>`).join('')}</optgroup>`).join('')}</select>`;
+const tahunSelect = (name, dari, sampai) => `<select name="${name}" required><option value="">Pilih tahun…</option>${Array.from({ length: sampai - dari + 1 }, (_, i) => sampai - i).map((t) => `<option>${t}</option>`).join('')}</select>`;
+const JENIS_LABEL = { lhe: 'LHE', 'lke-pdf': 'LKE (PDF)', 'lke-xlsx': 'LKE (Excel)', pk: 'Perjanjian Kinerja' };
+
+function viewUpload() {
+  const list = [...UP].sort((a, b) => (b.diunggah || '').localeCompare(a.diunggah || ''));
+  return `
+  <p class="note info small" style="margin:0">Prototipe: file yang diunggah tersimpan di browser ini saja dan langsung tampil di sub menu LHE, LKE, dan Perbandingan LKE. Pada versi final, file disimpan di server sehingga terlihat semua orang.</p>
+  <div class="up-grid">
+  <section class="card" aria-labelledby="h-up-lhe"><h2 id="h-up-lhe">Upload LHE</h2>
+    <p class="small muted" style="margin:0">Laporan Hasil Evaluasi RB dari Kementerian PANRB. <b>Format PDF saja</b> (maks ${MAX_MB} MB); file selain PDF ditolak.</p>
+    <form id="f-lhe" class="stack" style="gap:12px" novalidate>
+      <label class="field">Pemerintah daerah${pemdaSelect('lhe-pemda', st.pemda)}</label>
+      <label class="field">Tahun LHE${tahunSelect('tahun', TAHUN_LHE_AWAL, TAHUN_AKHIR)}</label>
+      <label class="field">File LHE (.pdf)<input type="file" name="pdf" accept=".pdf,application/pdf"></label>
+      <p class="xs t-low" data-msg hidden></p>
+      <div><button class="btn">Unggah LHE</button></div>
+    </form></section>
+  <section class="card" aria-labelledby="h-up-lke"><h2 id="h-up-lke">Upload LKE</h2>
+    <p class="small muted" style="margin:0">Lembar Kerja Evaluasi dari Portal RB, <b>dua file berisi sama</b>: PDF (dokumen) dan Excel .xlsx (dibaca untuk tabel LKE & perbandingan).</p>
+    <form id="f-lke" class="stack" style="gap:12px" novalidate>
+      <label class="field">Pemerintah daerah${pemdaSelect('lke-pemda', st.pemda)}</label>
+      <label class="field">Tahun LKE${tahunSelect('tahun', TAHUN_LKE_AWAL, TAHUN_AKHIR)}</label>
+      <label class="field">File LKE (.pdf)<input type="file" name="pdf" accept=".pdf,application/pdf"></label>
+      <label class="field">File LKE (.xlsx)<input type="file" name="xlsx" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label>
+      <p class="xs muted" data-preview hidden></p>
+      <p class="xs t-low" data-msg hidden></p>
+      <div><button class="btn">Unggah LKE</button></div>
+    </form></section>
+  <section class="card" aria-labelledby="h-up-pk"><div class="row-between"><h2 id="h-up-pk">Upload Perjanjian Kinerja</h2><span class="badge" style="background:var(--orange-tint);color:var(--orange-text)">Segera hadir</span></div>
+    <p class="small muted" style="margin:0">Teknis unggah Perjanjian Kinerja akan dibahas setelah revisi ini.</p>
+    <div class="stack" style="gap:12px" aria-disabled="true">
+      <label class="field">Pemerintah daerah<select disabled><option>–</option></select></label>
+      <label class="field">Tahun<select disabled><option>–</option></select></label>
+      <label class="field">File<input type="file" disabled></label>
+      <div><button class="btn" disabled>Unggah</button></div></div></section>
+  </div>
+  <section class="card" aria-labelledby="h-up-list"><h2 id="h-up-list">File yang sudah diunggah (browser ini)</h2>
+    ${list.length ? `<div class="table-scroll" style="max-height:none"><table class="grid"><thead><tr><th>Jenis</th><th>Pemerintah daerah</th><th>Tahun</th><th>Nama file</th><th>Ukuran</th><th>Diunggah</th><th></th></tr></thead>
+      <tbody>${list.map((u) => `<tr><td>${JENIS_LABEL[u.jenis]}</td><td>${esc(nm(u.pemda))}</td><td class="c">${u.tahun}</td><td><a href="${u.url}" download="${esc(u.nama)}">${esc(u.nama)}</a>${u.lke ? `<div class="xs muted">${u.lke.baris.length} indikator terbaca</div>` : ''}</td><td class="n">${fmtUkuran(u.ukuran)}</td><td>${fmtDate(u.diunggah)}</td>
+        <td><button class="btn small secondary" data-hapus="${esc(u.key)}">Hapus</button></td></tr>`).join('')}</tbody></table></div>`
+      : '<p class="small muted" style="margin:0">Belum ada file yang diunggah.</p>'}
+  </section>`;
+}
+
+async function muatUnggahan() {
+  for (const u of UP) if (u.url) URL.revokeObjectURL(u.url);
+  UP = (await berkas.semua()).map((u) => ({ ...u, url: URL.createObjectURL(u.blob) }));
+}
+
+function docOf(jenis, pemda, tahun, f, extra = {}) {
+  return { key: berkas.keyOf(jenis, pemda, tahun), jenis, pemda, tahun, nama: f.name, ukuran: f.size, tipe: f.type, blob: f, diunggah: new Date().toISOString(), oleh: currentUser()?.username || '', ...extra };
+}
+
+function bindUpload() {
+  const msg = (form, t) => { const m = form.querySelector('[data-msg]'); m.textContent = t || ''; m.hidden = !t; };
+  const fLhe = root.querySelector('#f-lhe');
+  fLhe.addEventListener('change', async (e) => {
+    if (e.target.name !== 'pdf' || !e.target.files[0]) return;
+    try { await cekPdf(e.target.files[0]); msg(fLhe, ''); } catch (err) { msg(fLhe, err.message); e.target.value = ''; }
+  });
+  fLhe.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(fLhe);
+    const pemda = fd.get('lhe-pemda'); const tahun = Number(fd.get('tahun')); const f = fLhe.pdf.files[0];
+    try {
+      if (!pemda || !tahun) throw new Error('Pilih pemerintah daerah dan tahun.');
+      await cekPdf(f);
+      if (lheOf(pemda).some((x) => x.tahun === tahun) && !confirm(`LHE ${tahun} ${nm(pemda)} sudah ada. Ganti dengan file ini?`)) return;
+      await berkas.simpan(docOf('lhe', pemda, tahun, f));
+      await muatUnggahan();
+      toast(`LHE ${tahun} ${nm(pemda)} diunggah`);
+      Object.assign(st, { pemda }); render();
+    } catch (err) { msg(fLhe, err.message); }
+  });
+
+  const fLke = root.querySelector('#f-lke');
+  let parsed = null;
+  fLke.addEventListener('change', async (e) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    const pv = fLke.querySelector('[data-preview]');
+    try {
+      if (e.target.name === 'pdf') await cekPdf(f);
+      if (e.target.name === 'xlsx') {
+        parsed = null; pv.hidden = true;
+        await cekXlsx(f);
+        parsed = parseLkeRows(await readXlsx(await f.arrayBuffer()));
+        pv.textContent = `Terbaca ${parsed.baris.length} indikator · kolom: ${parsed.kolom.map((k) => KOLOM[k]).join(', ')} · jumlah Skor Index ${fmtNum(sum(parsed.baris.map((b) => b.skorIndex)))}`;
+        pv.hidden = false;
+      }
+      msg(fLke, '');
+    } catch (err) { msg(fLke, err.message); e.target.value = ''; if (e.target.name === 'xlsx') parsed = null; }
+  });
+  fLke.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(fLke);
+    const pemda = fd.get('lke-pemda'); const tahun = Number(fd.get('tahun'));
+    const pdf = fLke.pdf.files[0]; const xlsx = fLke.xlsx.files[0];
+    try {
+      if (!pemda || !tahun) throw new Error('Pilih pemerintah daerah dan tahun.');
+      await cekPdf(pdf);
+      await cekXlsx(xlsx);
+      if (!parsed) parsed = parseLkeRows(await readXlsx(await xlsx.arrayBuffer()));
+      if (lkeOf(pemda).some((x) => x.tahun === tahun) && !confirm(`LKE ${tahun} ${nm(pemda)} sudah ada. Ganti dengan file ini?`)) return;
+      await berkas.simpan(docOf('lke-pdf', pemda, tahun, pdf));
+      await berkas.simpan(docOf('lke-xlsx', pemda, tahun, xlsx, { lke: parsed }));
+      await muatUnggahan();
+      toast(`LKE ${tahun} ${nm(pemda)} diunggah (${parsed.baris.length} indikator)`);
+      Object.assign(st, { pemda }); render();
+    } catch (err) { msg(fLke, err.message); }
+  });
+
+  root.querySelectorAll('[data-hapus]').forEach((b) => b.addEventListener('click', async () => {
+    const u = UP.find((x) => x.key === b.dataset.hapus);
+    if (!confirm(`Hapus ${JENIS_LABEL[u.jenis]} ${u.tahun} ${nm(u.pemda)} dari browser ini?`)) return;
+    await berkas.hapus(u.key);
+    if (u.jenis === 'lke-xlsx' || u.jenis === 'lke-pdf') await berkas.hapus(berkas.keyOf(u.jenis === 'lke-xlsx' ? 'lke-pdf' : 'lke-xlsx', u.pemda, u.tahun));
+    await muatUnggahan(); toast('File dihapus'); render();
+  }));
+}
+
 // ---------- halaman ----------
 function render() {
+  const tabs = TABS.filter((t) => !t[2] || isAdmin());
+  if (!tabs.some((t) => t[0] === st.tab)) st.tab = 'lhe';
   const lke = st.pemda ? lkeOf(st.pemda) : [];
-  if (st.data === 'lke' && lke.length && !lke.some((l) => String(l.tahun) === String(st.tahun))) st.tahun = String(lke[lke.length - 1].tahun);
+  if (st.tab === 'lke' && lke.length && !lke.some((l) => String(l.tahun) === String(st.tahun))) st.tahun = String(lke[lke.length - 1].tahun);
   writeHash();
   const punya = (id) => lkeOf(id).length || lheOf(id).length;
   const grp = (j) => D.pemda.filter((p) => p.jenis === j);
   const opt = (p) => `<option value="${p.id}" ${p.id === st.pemda ? 'selected' : ''}>${esc(p.nama)}${punya(p.id) ? '' : ' (belum ada data)'}</option>`;
 
+  let filters = '';
   let body = '';
-  if (!st.pemda) body = '<p class="empty">Pilih pemerintah daerah untuk melihat datanya.</p>';
-  else if (!st.data) body = '<p class="empty">Pilih jenis data yang ingin ditampilkan.</p>';
-  else if (st.data === 'lhe') body = viewLhe();
-  else if (!lke.length) body = `<p class="empty">Data LKE ${esc(nm(st.pemda))} belum diunggah.</p>`;
-  else body = st.data === 'lke' ? viewLke() : viewBanding();
-
-  root.innerHTML = `
-  <main class="wrap pub-main" style="padding-top:28px;gap:24px">
-    <section class="card" style="gap:4px"><h1 style="font-size:28px">RB Pemda Kalsel</h1>
-      <p class="muted" style="margin:0">Kumpulan Laporan Hasil Evaluasi (LHE) dan Lembar Kerja Evaluasi (LKE) Reformasi Birokrasi dari Kementerian PANRB untuk Pemerintah Provinsi dan Kabupaten/Kota se-Kalimantan Selatan.</p></section>
-    <section class="card pad-s" aria-label="Pilihan data"><div class="filters">
+  if (st.tab === 'upload') body = viewUpload();
+  else {
+    filters = `<section class="card pad-s" aria-label="Pilihan data"><div class="filters">
       <label class="field wide">Pemerintah daerah<select id="sel-pemda"><option value="">Pilih provinsi / kabupaten / kota…</option>
         <optgroup label="Provinsi">${grp('provinsi').map(opt).join('')}</optgroup>
         <optgroup label="Kota">${grp('kota').map(opt).join('')}</optgroup>
         <optgroup label="Kabupaten">${grp('kabupaten').map(opt).join('')}</optgroup></select></label>
-      ${st.pemda ? `<label class="field">Jenis data<select id="sel-data"><option value="">Pilih…</option>${JENIS.map(([k, l]) => `<option value="${k}" ${k === st.data ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
-      ${st.pemda && st.data === 'lke' && lke.length ? `<label class="field">Tahun LKE<select id="sel-tahun">${[...lke].reverse().map((l) => `<option ${String(l.tahun) === String(st.tahun) ? 'selected' : ''}>${l.tahun}</option>`).join('')}</select></label>` : ''}
-      ${st.pemda && st.data === 'banding' && lke.length ? `<label class="field">Nilai yang dibandingkan<select id="sel-nilai">${NILAI.map(([k, l]) => `<option value="${k}" ${k === st.nilai ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
-    </div></section>
-    <div id="body">${body}</div>
+      ${st.pemda && st.tab === 'lke' && lke.length ? `<label class="field">Tahun LKE<select id="sel-tahun">${[...lke].reverse().map((l) => `<option ${String(l.tahun) === String(st.tahun) ? 'selected' : ''}>${l.tahun}</option>`).join('')}</select></label>` : ''}
+      ${st.pemda && st.tab === 'banding' && lke.length ? `<label class="field">Nilai yang dibandingkan<select id="sel-nilai">${NILAI.map(([k, l]) => `<option value="${k}" ${k === st.nilai ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
+    </div></section>`;
+    if (!st.pemda) body = '<p class="empty">Pilih pemerintah daerah untuk melihat datanya.</p>';
+    else if (st.tab === 'lhe') body = viewLhe();
+    else if (!lke.length) body = `<p class="empty">Data LKE ${esc(nm(st.pemda))} belum diunggah.</p>`;
+    else body = st.tab === 'lke' ? viewLke() : viewBanding();
+  }
+
+  root.innerHTML = `
+  <main class="wrap pub-main" style="padding-top:28px;gap:20px">
+    <section class="card" style="gap:4px"><h1 style="font-size:28px">RB Pemda Kalsel</h1>
+      <p class="muted" style="margin:0">Kumpulan Laporan Hasil Evaluasi (LHE) dan Lembar Kerja Evaluasi (LKE) Reformasi Birokrasi dari Kementerian PANRB untuk Pemerintah Provinsi dan Kabupaten/Kota se-Kalimantan Selatan.</p></section>
+    <nav class="subtabs" aria-label="Sub menu RB Pemda Kalsel">${tabs.map(([k, l]) => `<a href="#tab=${k}${st.pemda && k !== 'upload' ? `&pemda=${st.pemda}` : ''}" data-tab="${k}" ${k === st.tab ? 'aria-current="page"' : ''}>${l}</a>`).join('')}</nav>
+    ${filters}
+    <div id="body" class="stack" style="gap:20px">${body}</div>
   </main>
   <footer class="pub-foot"><div class="wrap">
     <span><b style="color:#fff">${esc(APP.pengelola)}</b><br>Sumber: Laporan Hasil Evaluasi dan LKE Reformasi Birokrasi, Portal RB Kementerian PANRB.</span>
     <span>Catatan, rekomendasi, dan sanggah evaluator tidak ditampilkan.<br>Untuk dokumen lengkap, lihat file LHE.</span>
   </div></footer>`;
 
-  root.querySelector('#sel-pemda').addEventListener('change', (e) => { st.pemda = e.target.value; render(); });
-  root.querySelector('#sel-data')?.addEventListener('change', (e) => { st.data = e.target.value; render(); });
+  root.querySelectorAll('[data-tab]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); st.tab = a.dataset.tab; render(); }));
+  root.querySelector('#sel-pemda')?.addEventListener('change', (e) => { st.pemda = e.target.value; render(); });
   root.querySelector('#sel-tahun')?.addEventListener('change', (e) => { st.tahun = e.target.value; render(); });
   root.querySelector('#sel-nilai')?.addEventListener('change', (e) => { st.nilai = e.target.value; render(); });
   root.querySelector('#btn-xlsx')?.addEventListener('click', async () => { try { await unduh(); } catch (e) { toast(e.message); } });
+  if (st.tab === 'upload') bindUpload();
 }
 
 readHash();
-Promise.all([db.init(), db.rbPemda()]).then(([, d]) => {
+Promise.all([db.init(), db.rbPemda(), muatUnggahan()]).then(([, d]) => {
   D = d;
   renderHeader();
   render();
-  // tautan dengan #pemda=… yang dibuka saat halaman sudah terbuka
-  window.addEventListener('hashchange', () => { Object.assign(st, { pemda: '', data: '', tahun: '', nilai: 'skor' }); readHash(); render(); });
+  // tautan dengan #tab=…&pemda=… yang dibuka saat halaman sudah terbuka
+  window.addEventListener('hashchange', () => { Object.assign(st, { tab: 'lhe', pemda: '', tahun: '', nilai: 'skor' }); readHash(); render(); });
 }).catch((e) => { root.innerHTML = `<p class="empty">${esc(e.message)}</p>`; });
