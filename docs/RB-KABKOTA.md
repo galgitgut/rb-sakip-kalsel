@@ -9,7 +9,8 @@ Sub menu:
 - **Upload File** (hanya admin):
   - LHE: pemda + tahun 2017–2027 + file **PDF** (file selain PDF ditolak; dicek ekstensi dan isi file).
   - LKE: pemda + tahun 2023–2027 + **dua file berisi sama**: PDF dan Excel .xlsx. Excel dibaca otomatis (judul kolom No, Komponen, Sub Komponen, Indikator Penilaian, Bobot, Target Baik, Skor, Skor Index, Capaian Index) dan ditampilkan pratinjaunya.
-  - Perjanjian Kinerja: disiapkan, "segera hadir".
+  - Perjanjian Kinerja (PK): tabel 27 indikator RB General Provinsi per tahun (2023–2027). Tiap baris: upload PK (PDF) atau saklar **Belum Diperjanjikan** (nonaktif bila PK sudah diisi). Jabatan penandatangan PIHAK PERTAMA dibaca otomatis dari PDF (`assets/js/pdf-text.js`, hanya PDF berbasis teks) dan bisa diedit. Semua perubahan disimpan sekaligus dengan **Simpan semua**.
+- **Status Indikator RB** (hanya yang login): per tahun, status tiap indikator: "Diperjanjikan oleh <jabatan>" (tautan ke PDF), "Belum Diperjanjikan", atau "Belum ada data".
   - File untuk pemda + tahun yang sama menimpa data lama setelah konfirmasi.
 
 **Prototipe:** file unggahan disimpan di IndexedDB browser yang mengunggah (`assets/js/data/berkas.js`), belum dibagi ke pengguna lain. Pada versi final, ganti fungsi di `berkas.js` dengan penyimpanan server.

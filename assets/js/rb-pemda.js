@@ -6,6 +6,7 @@ import { currentUser } from './auth.js';
 import { topbarHtml, publicHeaderHtml, bindTopbar } from './nav.js';
 import { writeXlsx, downloadBlob, readXlsx } from './xlsx-lite.js';
 import * as berkas from './data/berkas.js';
+import { jabatanPihakPertama } from './pdf-text.js';
 
 const hdr = document.getElementById('hdr');
 const root = document.getElementById('rbp');
@@ -14,7 +15,12 @@ const TAHUN_LHE_AWAL = 2017;
 const TAHUN_LKE_AWAL = 2023;
 const TAHUN_AKHIR = APP.tahun + 1; // pilihan tahun unggah s.d. 2027
 const MAX_MB = 20;
-const TABS = [['lhe', 'LHE'], ['lke', 'LKE'], ['banding', 'Perbandingan LKE'], ['upload', 'Upload File', 'admin']];
+// [key, label, akses]  akses: (kosong)=publik, 'login'=semua yang masuk, 'admin'=admin saja
+const TABS = [['lhe', 'LHE'], ['lke', 'LKE'], ['banding', 'Perbandingan LKE'], ['status', 'Status Indikator RB', 'login'], ['upload', 'Upload File', 'admin']];
+const PK_PEMDA = 'prov-kalsel'; // sementara: 27 indikator RB General Provinsi
+const PK_TAHUN = Array.from({ length: TAHUN_AKHIR - 2023 + 1 }, (_, i) => TAHUN_AKHIR - i);
+let pkTahun = APP.tahun;
+const pend = new Map(); // perubahan PK yang belum disimpan: indikatorId -> { file, nama, jabatan, belum, hapus, baca }
 const KOLOM = { bobot: 'Bobot', target: 'Target Baik', skor: 'Skor', skorIndex: 'Skor Index', capaian: 'Capaian Index' };
 const NILAI = [['skor', 'Skor'], ['skorIndex', 'Skor Index'], ['capaian', 'Capaian Index']];
 
@@ -285,7 +291,7 @@ const tahunSelect = (name, dari, sampai) => `<select name="${name}" required><op
 const JENIS_LABEL = { lhe: 'LHE', 'lke-pdf': 'LKE (PDF)', 'lke-xlsx': 'LKE (Excel)', pk: 'Perjanjian Kinerja' };
 
 function viewUpload() {
-  const list = [...UP].sort((a, b) => (b.diunggah || '').localeCompare(a.diunggah || ''));
+  const list = UP.filter((u) => u.jenis !== 'pk').sort((a, b) => (b.diunggah || '').localeCompare(a.diunggah || ''));
   return `
   <p class="note info small" style="margin:0">Prototipe: file yang diunggah tersimpan di browser ini saja dan langsung tampil di sub menu LHE, LKE, dan Perbandingan LKE. Pada versi final, file disimpan di server sehingga terlihat semua orang.</p>
   <div class="up-grid">
@@ -309,15 +315,9 @@ function viewUpload() {
       <p class="xs t-low" data-msg hidden></p>
       <div><button class="btn">Unggah LKE</button></div>
     </form></section>
-  <section class="card" aria-labelledby="h-up-pk"><div class="row-between"><h2 id="h-up-pk">Upload Perjanjian Kinerja</h2><span class="badge" style="background:var(--orange-tint);color:var(--orange-text)">Segera hadir</span></div>
-    <p class="small muted" style="margin:0">Teknis unggah Perjanjian Kinerja akan dibahas setelah revisi ini.</p>
-    <div class="stack" style="gap:12px" aria-disabled="true">
-      <label class="field">Pemerintah daerah<select disabled><option>–</option></select></label>
-      <label class="field">Tahun<select disabled><option>–</option></select></label>
-      <label class="field">File<input type="file" disabled></label>
-      <div><button class="btn" disabled>Unggah</button></div></div></section>
   </div>
-  <section class="card" aria-labelledby="h-up-list"><h2 id="h-up-list">File yang sudah diunggah (browser ini)</h2>
+  ${viewPkUpload()}
+  <section class="card" aria-labelledby="h-up-list"><h2 id="h-up-list">File LHE & LKE yang sudah diunggah (browser ini)</h2>
     ${list.length ? `<div class="table-scroll" style="max-height:none"><table class="grid"><thead><tr><th>Jenis</th><th>Pemerintah daerah</th><th>Tahun</th><th>Nama file</th><th>Ukuran</th><th>Diunggah</th><th></th></tr></thead>
       <tbody>${list.map((u) => `<tr><td>${JENIS_LABEL[u.jenis]}</td><td>${esc(nm(u.pemda))}</td><td class="c">${u.tahun}</td><td><a href="${u.url}" download="${esc(u.nama)}">${esc(u.nama)}</a>${u.lke ? `<div class="xs muted">${u.lke.baris.length} indikator terbaca</div>` : ''}</td><td class="n">${fmtUkuran(u.ukuran)}</td><td>${fmtDate(u.diunggah)}</td>
         <td><button class="btn small secondary" data-hapus="${esc(u.key)}">Hapus</button></td></tr>`).join('')}</tbody></table></div>`
@@ -327,7 +327,7 @@ function viewUpload() {
 
 async function muatUnggahan() {
   for (const u of UP) if (u.url) URL.revokeObjectURL(u.url);
-  UP = (await berkas.semua()).map((u) => ({ ...u, url: URL.createObjectURL(u.blob) }));
+  UP = (await berkas.semua()).map((u) => ({ ...u, url: u.blob ? URL.createObjectURL(u.blob) : null }));
 }
 
 function docOf(jenis, pemda, tahun, f, extra = {}) {
@@ -402,9 +402,152 @@ function bindUpload() {
   }));
 }
 
+// ---------- Perjanjian Kinerja indikator RB General ----------
+const indikatorRb = () => db.where('indikator', (i) => i.jenis === 'general').sort((a, b) => a.no - b.no);
+const pkKey = (tahun, indId) => berkas.keyOf('pk', PK_PEMDA, `${tahun}:${indId}`);
+const pkSaved = (tahun, indId) => UP.find((u) => u.key === pkKey(tahun, indId));
+
+// Keadaan akhir satu baris = tersimpan + perubahan yang belum disimpan
+function pkState(indId) {
+  const sv = pkSaved(pkTahun, indId);
+  const p = pend.get(indId) || {};
+  const fileBaru = p.file || null;
+  const fileLama = !p.hapus && sv?.status === 'pk' ? sv : null;
+  const adaFile = !!(fileBaru || fileLama);
+  return {
+    sv, p, fileBaru, fileLama, adaFile,
+    jabatan: p.jabatan ?? (fileBaru ? '' : sv?.jabatan || ''),
+    belum: adaFile ? false : (p.belum ?? sv?.status === 'belum'),
+  };
+}
+
+function pkRow(i) {
+  const x = pkState(i.id);
+  const fileInfo = x.fileBaru
+    ? `<div class="pk-file new"><b>Siap diunggah:</b> ${esc(x.p.nama)} <button type="button" class="link-danger" data-pk="batal">Batal</button></div>`
+    : x.fileLama ? `<div class="pk-file"><a href="${x.fileLama.url}" target="_blank" rel="noopener">${esc(x.fileLama.nama)}</a> <button type="button" class="link-danger" data-pk="hapus">Hapus PK</button></div>`
+      : x.p.hapus ? '<div class="pk-file del">PK akan dihapus saat disimpan <button type="button" class="link-danger" data-pk="batal">Batal</button></div>' : '';
+  return `<tr data-ind="${i.id}" class="${pend.has(i.id) ? 'dirty' : ''}"><td class="c">${i.no}</td><td>${esc(i.nama)}</td>
+    <td><div class="pk-cell">
+      ${fileInfo}
+      <input type="file" accept=".pdf,application/pdf" aria-label="Upload PK indikator ${i.no}" data-pk="file">
+      ${x.adaFile ? `<label class="field xs">Jabatan penandatangan (PIHAK PERTAMA)${x.p.baca ? ' · <span class="muted">membaca PDF…</span>' : ''}<input data-pk="jabatan" value="${esc(x.jabatan)}" placeholder="Mis. KEPALA DINAS …"></label>` : ''}
+      <p class="xs t-low" data-msg hidden></p></div></td>
+    <td class="c"><button type="button" class="switch" data-pk="belum" aria-pressed="${x.belum}" ${x.adaFile ? 'disabled title="Nonaktif karena PK sudah diisi"' : ''}><span class="knob" aria-hidden="true"></span>Belum Diperjanjikan</button></td></tr>`;
+}
+
+function viewPkUpload() {
+  const inds = indikatorRb();
+  return `<section class="card" aria-labelledby="h-pk" id="pk-card">
+    <div class="row-between"><div class="stack" style="gap:2px"><h2 id="h-pk">Perjanjian Kinerja Indikator RB General</h2>
+      <span class="small muted">${esc(nm(PK_PEMDA))} · ${inds.length} indikator. Unggah PK (PDF) per indikator, atau tandai "Belum Diperjanjikan". Tidak ada yang tersimpan sebelum <b>Simpan semua</b> diklik.</span></div>
+      <label class="field" style="min-width:140px">Tahun PK<select id="sel-pk">${PK_TAHUN.map((t) => `<option ${t === pkTahun ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div>
+    <div class="table-scroll" style="max-height:none"><table class="grid pk"><thead><tr><th style="width:48px">No</th><th>Indikator RB General</th><th style="width:38%">Upload PK (PDF)</th><th style="width:190px"></th></tr></thead>
+      <tbody id="pk-body">${inds.map(pkRow).join('')}</tbody></table></div>
+    <div class="savebar"><span class="small" id="pk-count"></span><button type="button" class="btn" id="pk-save">Simpan semua</button></div>
+  </section>`;
+}
+
+function pkCount() {
+  const el = root.querySelector('#pk-count');
+  if (!el) return;
+  el.innerHTML = pend.size ? `<b>${pend.size} perubahan belum disimpan</b>` : '<span class="muted">Tidak ada perubahan</span>';
+  root.querySelector('#pk-save').disabled = !pend.size;
+}
+function pkRedraw(indId) {
+  const tr = root.querySelector(`#pk-body tr[data-ind="${indId}"]`);
+  // rapikan: hapus perubahan yang sama dengan keadaan tersimpan
+  const p = pend.get(indId);
+  if (p && !p.file && !p.hapus && p.jabatan === undefined && (p.belum ?? false) === (pkSaved(pkTahun, indId)?.status === 'belum')) pend.delete(indId);
+  tr.outerHTML = pkRow(db.get('indikator', indId));
+  pkCount();
+}
+
+function bindPk() {
+  const body = root.querySelector('#pk-body');
+  if (!body) return;
+  pkCount();
+  const upd = (id, ch) => pend.set(id, { ...(pend.get(id) || {}), ...ch });
+  root.querySelector('#sel-pk').addEventListener('change', (e) => {
+    if (pend.size && !confirm(`Ada ${pend.size} perubahan PK ${pkTahun} yang belum disimpan. Buang dan pindah tahun?`)) { e.target.value = pkTahun; return; }
+    pend.clear(); pkTahun = Number(e.target.value); render();
+  });
+  body.addEventListener('change', async (e) => {
+    if (e.target.dataset.pk !== 'file') return;
+    const tr = e.target.closest('tr'); const id = tr.dataset.ind; const f = e.target.files[0];
+    if (!f) return;
+    try { await cekPdf(f); } catch (err) { const m = tr.querySelector('[data-msg]'); m.textContent = err.message; m.hidden = false; e.target.value = ''; return; }
+    upd(id, { file: f, nama: f.name, hapus: false, belum: false, jabatan: '', baca: true });
+    pkRedraw(id);
+    const jab = await jabatanPihakPertama(f);
+    const cur = pend.get(id);
+    if (cur?.file === f) {
+      cur.baca = false;
+      if (!cur.jabatan) cur.jabatan = jab;
+      pkRedraw(id);
+      if (!jab) { const m = root.querySelector(`#pk-body tr[data-ind="${id}"] [data-msg]`); m.textContent = 'Jabatan tidak terbaca dari PDF (mungkin hasil scan). Ketik jabatan penandatangan.'; m.hidden = false; }
+    }
+  });
+  body.addEventListener('input', (e) => {
+    if (e.target.dataset.pk !== 'jabatan') return;
+    const tr = e.target.closest('tr'); upd(tr.dataset.ind, { jabatan: e.target.value }); tr.classList.add('dirty'); pkCount();
+  });
+  body.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-pk]');
+    if (!b || b.disabled) return;
+    const id = b.closest('tr').dataset.ind;
+    const x = pkState(id);
+    if (b.dataset.pk === 'belum') upd(id, { belum: !x.belum });
+    if (b.dataset.pk === 'hapus') upd(id, { hapus: true, file: null, jabatan: undefined });
+    if (b.dataset.pk === 'batal') pend.delete(id);
+    pkRedraw(id);
+  });
+  root.querySelector('#pk-save').addEventListener('click', async () => {
+    const salah = [];
+    for (const [id] of pend) { const x = pkState(id); if (x.adaFile && !x.jabatan.trim()) salah.push(db.get('indikator', id).no); }
+    if (salah.length) { toast(`Isi jabatan penandatangan untuk indikator nomor ${salah.join(', ')}.`); return; }
+    const n = pend.size;
+    for (const [id] of pend) {
+      const x = pkState(id);
+      const key = pkKey(pkTahun, id);
+      const base = { key, jenis: 'pk', pemda: PK_PEMDA, tahun: pkTahun, indikatorId: id, diunggah: new Date().toISOString(), oleh: currentUser()?.username || '' };
+      if (x.fileBaru) await berkas.simpan({ ...base, status: 'pk', jabatan: x.jabatan.trim(), nama: x.fileBaru.name, ukuran: x.fileBaru.size, tipe: x.fileBaru.type, blob: x.fileBaru });
+      else if (x.fileLama) await berkas.simpan({ ...x.fileLama, url: undefined, jabatan: x.jabatan.trim() });
+      else if (x.belum) await berkas.simpan({ ...base, status: 'belum', blob: null });
+      else await berkas.hapus(key);
+    }
+    pend.clear();
+    await muatUnggahan();
+    toast(`${n} perubahan PK ${pkTahun} disimpan`);
+    render();
+  });
+}
+
+// ---------- Status Indikator RB (hanya untuk yang login) ----------
+function viewStatus() {
+  const inds = indikatorRb();
+  const rows = inds.map((i) => ({ i, sv: pkSaved(pkTahun, i.id) }));
+  const nPk = rows.filter((r) => r.sv?.status === 'pk').length;
+  const nBelum = rows.filter((r) => r.sv?.status === 'belum').length;
+  return `<section class="card" aria-labelledby="h-st">
+    <div class="row-between"><div class="stack" style="gap:2px"><h2 id="h-st">Status Indikator RB General ${pkTahun}</h2><span class="small muted">${esc(nm(PK_PEMDA))}</span></div>
+      <label class="field" style="min-width:140px">Tahun PK<select id="sel-pk-st">${PK_TAHUN.map((t) => `<option ${t === pkTahun ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div>
+    <div class="lke-tiles">
+      <div class="lke-tile"><span class="xs muted">Diperjanjikan</span><b class="t-good">${nPk}</b></div>
+      <div class="lke-tile"><span class="xs muted">Belum Diperjanjikan</span><b class="t-low">${nBelum}</b></div>
+      <div class="lke-tile"><span class="xs muted">Belum ada data</span><b class="muted">${inds.length - nPk - nBelum}</b></div></div>
+    <div class="table-scroll" style="max-height:none"><table class="grid"><thead><tr><th style="width:48px">No</th><th>Indikator RB General</th><th style="width:40%">Status</th></tr></thead>
+      <tbody>${rows.map(({ i, sv }) => `<tr><td class="c">${i.no}</td><td>${esc(i.nama)}</td><td>${
+        sv?.status === 'pk' ? `<span class="st st-ok">Diperjanjikan oleh <b>${esc(sv.jabatan)}</b></span> <a class="xs" href="${sv.url}" target="_blank" rel="noopener">Lihat PK</a>`
+        : sv?.status === 'belum' ? '<span class="st st-no">Belum Diperjanjikan</span>'
+          : '<span class="muted small">Belum ada data</span>'}</td></tr>`).join('')}</tbody></table></div>
+    <p class="xs muted" style="margin:0">Prototipe: status dibaca dari unggahan di browser ini.</p>
+  </section>`;
+}
+
 // ---------- halaman ----------
 function render() {
-  const tabs = TABS.filter((t) => !t[2] || isAdmin());
+  const tabs = TABS.filter((t) => !t[2] || (t[2] === 'admin' ? isAdmin() : !!currentUser()));
   if (!tabs.some((t) => t[0] === st.tab)) st.tab = 'lhe';
   const lke = st.pemda ? lkeOf(st.pemda) : [];
   if (st.tab === 'lke' && lke.length && !lke.some((l) => String(l.tahun) === String(st.tahun))) st.tahun = String(lke[lke.length - 1].tahun);
@@ -416,6 +559,7 @@ function render() {
   let filters = '';
   let body = '';
   if (st.tab === 'upload') body = viewUpload();
+  else if (st.tab === 'status') body = viewStatus();
   else {
     filters = `<section class="card pad-s" aria-label="Pilihan data"><div class="filters">
       <label class="field wide">Pemerintah daerah<select id="sel-pemda"><option value="">Pilih provinsi / kabupaten / kota…</option>
@@ -449,8 +593,11 @@ function render() {
   root.querySelector('#sel-tahun')?.addEventListener('change', (e) => { st.tahun = e.target.value; render(); });
   root.querySelector('#sel-nilai')?.addEventListener('change', (e) => { st.nilai = e.target.value; render(); });
   root.querySelector('#btn-xlsx')?.addEventListener('click', async () => { try { await unduh(); } catch (e) { toast(e.message); } });
-  if (st.tab === 'upload') bindUpload();
+  if (st.tab === 'upload') { bindUpload(); bindPk(); }
+  root.querySelector('#sel-pk-st')?.addEventListener('change', (e) => { pkTahun = Number(e.target.value); render(); });
 }
+
+window.addEventListener('beforeunload', (e) => { if (pend.size) { e.preventDefault(); e.returnValue = ''; } });
 
 readHash();
 Promise.all([db.init(), db.rbPemda(), muatUnggahan()]).then(([, d]) => {
