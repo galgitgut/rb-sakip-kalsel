@@ -29,6 +29,34 @@ function toVal(s) {
 const stamp = (user) => ({ diubahOleh: user.nama || user.username, diubahPada: new Date().toISOString() });
 const diubah = (r) => (r.diubahPada ? `<div class="xs muted">Diubah ${esc(r.diubahOleh)} · ${fmtDate(r.diubahPada)}</div>` : '');
 
+// Realisasi total = jumlah realisasi TW I–IV. Baris yang target totalnya kumulatif di Excel
+// (Total = target TW terakhir, mis. 25/50/75/100 → 100) memakai realisasi triwulan terakhir yang terisi.
+export function kumulatif(r) {
+  const t = r.target.map(numOf).filter((v) => v !== null);
+  const tot = numOf(r.total);
+  if (!t.length || tot === null) return false;
+  const sum = t.reduce((a, b) => a + b, 0);
+  return Math.abs(sum - tot) > 1e-9 && (Math.abs(t[t.length - 1] - tot) < 1e-9 || Math.abs(Math.max(...t) - tot) < 1e-9);
+}
+export function realTotal(realisasi, kum) {
+  const tv = realisasi.map((x) => numOf(x.target));
+  const av = realisasi.map((x) => (typeof x.anggaran === 'number' ? x.anggaran : numOf(x.anggaran)));
+  const isi = tv.filter((v) => v !== null);
+  return {
+    target: !isi.length ? null : kum ? [...tv].reverse().find((v) => v !== null) : isi.reduce((a, b) => a + b, 0),
+    anggaran: av.some((v) => v !== null) ? av.reduce((a, b) => a + (b || 0), 0) : null,
+  };
+}
+function totalCell(r) {
+  const kum = kumulatif(r);
+  const x = realTotal(r.realisasi, kum);
+  const tt = numOf(r.total);
+  const tone = x.target === null || tt === null || tt === 0 ? '' : x.target >= tt ? 'ok' : 'kurang';
+  if (x.target === null && x.anggaran === null) return '<td class="rz tot"><span class="muted">–</span></td>';
+  return `<td class="rz tot ${tone}"><b>${x.target === null ? '–' : fmtNum(x.target, 4)}</b>${kum ? '<span class="xs muted"> (kumulatif)</span>' : ''}
+    ${x.anggaran !== null ? `<div class="xs">${fmtRp(x.anggaran)}</div>` : ''}</td>`;
+}
+
 // Sel realisasi satu triwulan: realisasi target (warna bila dibanding target TW), anggaran, tautan bukti.
 function realCell(target, r) {
   const rt = numOf(r.target); const tt = numOf(target);
@@ -64,9 +92,7 @@ function anggaranSpans(rows) {
 export async function render(el, ctx) {
   await db.ensure2026();
   const admin = ctx.user.role === 'admin';
-  const sumber = db.extra('ra26Sumber') || {};
-  const head = pageHead('Arsip · Format lama', 'Rencana Aksi RB 2026',
-    `Rencana aksi dan realisasi RB 2026 Pemerintah Provinsi Kalimantan Selatan. Sumber: ${esc(sumber.renaksi || 'file Renaksi')} dan ${esc(sumber.realisasi || 'file Realisasi')}.${admin ? ' Admin dapat memperbaiki isian lewat tombol <b>Ubah</b>.' : ''}`,
+  const head = pageHead('Arsip · Format lama', 'Rencana Aksi RB 2026', '',
     admin ? '<button class="btn small secondary" id="btn-reset26">Muat ulang dari file</button>' : '');
   const body = ctx.sub === 'tematik' ? tematikView(admin) : ctx.sub === 'indikator' ? indikatorView(admin) : generalView(admin);
   el.innerHTML = head + body;
@@ -107,16 +133,16 @@ function generalBlock(i, rows, admin) {
     ${i.catatan || i.rekomendasi ? `<details class="lhe"><summary>Catatan & Rekomendasi LHE 2025</summary><div class="ping-grid">
       <div><b class="small">Catatan</b><div class="ping-box">${esc(i.catatan || '–')}</div></div>
       <div><b class="small">Rekomendasi</b><div class="ping-box">${esc(i.rekomendasi || '–')}</div></div></div></details>` : ''}
-    <div class="table-scroll" style="max-height:none"><table class="grid ra a26" style="min-width:${1100 + nReal * 150}px">
+    <div class="table-scroll" style="max-height:none"><table class="grid ra a26" style="min-width:${1100 + (nReal ? 5 * 150 : 0)}px">
       <thead><tr><th rowspan="2" style="min-width:240px">Rencana Aksi</th><th colspan="2">Output</th><th colspan="5">Target</th><th rowspan="2">Jumlah Anggaran</th>
-        ${st.real ? `<th colspan="4" class="rz-h">Realisasi (target · anggaran · bukti)</th>` : ''}${admin ? '<th rowspan="2"></th>' : ''}</tr>
-      <tr><th style="min-width:200px">Indikator</th><th>Sat.</th>${TW.map((t) => `<th>TW ${t}</th>`).join('')}<th>Total</th>${st.real ? TW.map((t) => `<th class="rz-h">TW ${t}</th>`).join('') : ''}</tr></thead>
+        ${st.real ? `<th colspan="5" class="rz-h">Realisasi (target · anggaran · bukti)</th>` : ''}${admin ? '<th rowspan="2"></th>' : ''}</tr>
+      <tr><th style="min-width:200px">Indikator</th><th>Sat.</th>${TW.map((t) => `<th>TW ${t}</th>`).join('')}<th>Total</th>${st.real ? TW.map((t) => `<th class="rz-h">TW ${t}</th>`).join('') + '<th class="rz-h">Total</th>' : ''}</tr></thead>
       <tbody>${rows.map((r, k) => `<tr>
         ${raSp[k] ? `<td class="ra-txt" rowspan="${raSp[k]}">${show(r.rencanaAksi)}</td>` : ''}
         <td>${show(r.output)}${r.outputRenaksiSept ? `<div class="xs muted" title="Teks di file Renaksi Sept: ${esc(r.outputRenaksiSept)}">teks dari file realisasi</div>` : ''}${diubah(r)}</td><td>${show(r.satuan)}</td>
         ${r.target.map((v) => `<td class="n">${show(v)}</td>`).join('')}<td class="n"><b>${show(r.total)}</b></td>
         ${agSp[k] === -1 ? '' : `<td class="n" ${agSp[k] > 1 ? `rowspan="${agSp[k]}"` : ''}>${showRp(r.anggaran)}</td>`}
-        ${st.real ? r.realisasi.map((x, t) => realCell(r.target[t], x)).join('') : ''}
+        ${st.real ? r.realisasi.map((x, t) => realCell(r.target[t], x)).join('') + totalCell(r) : ''}
         ${admin ? `<td><button class="btn small secondary" data-ubah="G:${r.id}">Ubah</button></td>` : ''}</tr>`).join('')}</tbody></table></div>
   </section>`;
 }
@@ -139,11 +165,11 @@ function tematikView(admin) {
       <button class="btn small outline" id="btn-xlsx">Unduh .xlsx</button></div></section>
     <section class="card" aria-labelledby="h-tema"><div class="stack" style="gap:2px"><span class="eyebrow">RB Tematik 2026</span><h2 id="h-tema">${esc(t?.tema || '')}${t?.pd ? ` · ${esc(t.pd)}` : ''}</h2>
       <span class="small muted">${rows.length} baris rencana aksi · total anggaran ${fmtRp(total)}</span></div>
-    <div class="table-scroll" style="max-height:none"><table class="grid ra a26 tem" style="min-width:${2100 + (st.real ? 600 : 0)}px">
+    <div class="table-scroll" style="max-height:none"><table class="grid ra a26 tem" style="min-width:${2100 + (st.real ? 750 : 0)}px">
       <thead><tr><th rowspan="2">Aspek</th><th rowspan="2" style="min-width:260px">Permasalahan</th><th rowspan="2" style="min-width:200px">Sasaran</th><th rowspan="2" style="min-width:200px">Indikator</th><th rowspan="2">Target</th>
         <th rowspan="2" style="min-width:240px">Rencana Aksi</th><th colspan="2">Output</th><th colspan="5">Target</th><th rowspan="2" style="min-width:160px">Jenis kegiatan aksi</th><th rowspan="2">Jumlah Anggaran</th><th rowspan="2" style="min-width:180px">Koordinator</th><th rowspan="2">Pelaksana</th>
-        ${st.real ? '<th colspan="4" class="rz-h">Realisasi (target · anggaran · bukti)</th>' : ''}${admin ? '<th rowspan="2"></th>' : ''}</tr>
-      <tr><th style="min-width:200px">Indikator</th><th>Sat</th>${TW.map((x) => `<th>TW ${x}</th>`).join('')}<th>Total</th>${st.real ? TW.map((x) => `<th class="rz-h">TW ${x}</th>`).join('') : ''}</tr></thead>
+        ${st.real ? '<th colspan="5" class="rz-h">Realisasi (target · anggaran · bukti)</th>' : ''}${admin ? '<th rowspan="2"></th>' : ''}</tr>
+      <tr><th style="min-width:200px">Indikator</th><th>Sat</th>${TW.map((x) => `<th>TW ${x}</th>`).join('')}<th>Total</th>${st.real ? TW.map((x) => `<th class="rz-h">TW ${x}</th>`).join('') + '<th class="rz-h">Total</th>' : ''}</tr></thead>
       <tbody>${rows.map((r, k) => `<tr>
         ${gSp[k] ? ['aspek', 'permasalahan', 'sasaran', 'indikator', 'targetIndikator'].map((f) => `<td class="grp-t" rowspan="${gSp[k]}">${show(r[f])}</td>`).join('') : ''}
         ${raSp[k] ? `<td class="ra-txt" rowspan="${raSp[k]}">${show(r.rencanaAksi)}</td>` : ''}
@@ -151,7 +177,7 @@ function tematikView(admin) {
         <td class="small">${show(r.jenisKegiatan)}</td>
         ${agSp[k] === -1 ? '' : `<td class="n" ${agSp[k] > 1 ? `rowspan="${agSp[k]}"` : ''}>${showRp(r.anggaran)}</td>`}
         ${kSp[k] ? `<td class="small" rowspan="${kSp[k]}">${show(r.koordinator)}</td><td class="small" rowspan="${kSp[k]}">${show(r.pelaksana)}</td>` : ''}
-        ${st.real ? r.realisasi.map((x, i) => realCell(r.target[i], x)).join('') : ''}
+        ${st.real ? r.realisasi.map((x, i) => realCell(r.target[i], x)).join('') + totalCell(r) : ''}
         ${admin ? `<td><button class="btn small secondary" data-ubah="T:${r.id}">Ubah</button></td>` : ''}</tr>`).join('')}</tbody></table></div>
     </section>`;
 }
@@ -185,10 +211,26 @@ const fld = (name, label, v, { area = false, rows = 2 } = {}) => area
   : `<label class="field">${label}<input name="${name}" value="${esc(inVal(v))}"></label>`;
 
 function realFields(r) {
+  const x = realTotal(r.realisasi, kumulatif(r));
   return `<fieldset class="tw-real"><legend>Realisasi</legend><div class="tw-grid">
     ${TW.map((t, i) => `<div class="tw-col"><b class="small">TW ${t}</b>
       ${fld(`rt${i}`, 'Realisasi target', r.realisasi[i].target)}${fld(`ra${i}`, 'Realisasi anggaran', r.realisasi[i].anggaran)}${fld(`rl${i}`, 'Link bukti dukung', r.realisasi[i].link)}</div>`).join('')}
+    <div class="tw-col tw-tot"><b class="small">Total (otomatis)</b>
+      <label class="field">Realisasi target${kumulatif(r) ? ' <span class="xs muted">(kumulatif)</span>' : ''}<input name="tot-t" readonly tabindex="-1" value="${x.target === null ? '' : esc(fmtNum(x.target, 4))}"></label>
+      <label class="field">Realisasi anggaran<input name="tot-a" readonly tabindex="-1" value="${x.anggaran === null ? '' : esc(fmtRp(x.anggaran))}"></label>
+      <p class="xs muted" style="margin:0">Dihitung dari TW I–IV, ikut berubah saat diisi.</p></div>
   </div></fieldset>`;
+}
+// perbarui kolom Total di popup setiap kali realisasi triwulan diketik
+function bindTotal(dlg, r) {
+  const kum = kumulatif(r);
+  dlg.addEventListener('input', (e) => {
+    if (!/^(rt|ra)\d$/.test(e.target.name)) return;
+    const fd = new FormData(dlg.querySelector('form'));
+    const x = realTotal(readReal(fd), kum);
+    dlg.querySelector('[name=tot-t]').value = x.target === null ? '' : fmtNum(x.target, 4);
+    dlg.querySelector('[name=tot-a]').value = x.anggaran === null ? '' : fmtRp(x.anggaran);
+  });
 }
 function readReal(fd) {
   return TW.map((_, i) => ({ target: toVal(fd.get(`rt${i}`)), anggaran: toVal(String(fd.get(`ra${i}`) || '').replace(/^Rp\.?\s*/i, '')), link: toVal(fd.get(`rl${i}`)) }));
@@ -223,6 +265,7 @@ function ubahBaris(ctx, kind, id) {
     toast('Perubahan disimpan'); ctx.rerender();
   });
   dlg.classList.add('wide');
+  bindTotal(dlg, r);
 }
 
 function ubahIndikator(ctx, id) {
@@ -267,8 +310,8 @@ function ubahRealisasiInd(ctx, id) {
 // ---------- unduh ----------
 const cell = (v) => (v === undefined ? null : v);
 async function unduh(sub) {
-  const realHead = TW.flatMap((t) => [`Realisasi Target TW ${t}`, `Realisasi Anggaran TW ${t}`, `Link Bukti TW ${t}`]);
-  const realRow = (r) => r.realisasi.flatMap((x) => [cell(x.target), cell(x.anggaran), cell(x.link)]);
+  const realHead = [...TW.flatMap((t) => [`Realisasi Target TW ${t}`, `Realisasi Anggaran TW ${t}`, `Link Bukti TW ${t}`]), 'Realisasi Target Total', 'Realisasi Anggaran Total'];
+  const realRow = (r) => { const x = realTotal(r.realisasi, kumulatif(r)); return [...r.realisasi.flatMap((y) => [cell(y.target), cell(y.anggaran), cell(y.link)]), x.target, x.anggaran]; };
   if (sub === 'tematik') {
     const head = ['Tema', 'PD', 'Aspek', 'Permasalahan', 'Sasaran', 'Indikator', 'Target', 'Rencana Aksi', 'Output', 'Sat', 'TW I', 'TW II', 'TW III', 'TW IV', 'Total', 'Jenis kegiatan aksi', 'Jumlah Anggaran', 'Koordinator', 'Pelaksana', ...realHead];
     const rows = [head];
