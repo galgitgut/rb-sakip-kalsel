@@ -6,6 +6,8 @@ import { esc, fmtDate } from './util.js';
 import { TW_LABEL, ringkasanTab, koordinatorTab, indikatorTab, perhatianTab } from './ringkasan.js';
 import { currentUser } from './auth.js';
 import { topbarHtml, publicHeaderHtml, bindTopbar } from './nav.js';
+import { getTahun } from './tahun.js';
+import { beranda26Html, TABS26 } from './beranda26.js';
 
 const hdr = document.getElementById('hdr');
 
@@ -13,7 +15,7 @@ const hdr = document.getElementById('hdr');
 function renderHeader() {
   const user = currentUser();
   hdr.innerHTML = user ? topbarHtml(user, 'beranda') : publicHeaderHtml();
-  if (user) bindTopbar(hdr, { onLogout: renderHeader });
+  if (user) bindTopbar(hdr, { onLogout: () => { renderHeader(); render(); } });
 }
 
 const root = document.getElementById('beranda');
@@ -42,11 +44,42 @@ function infografis() {
   </section>`;
 }
 
+// Beranda menampilkan data 2026 (arsip Renaksi format lama). Skema 2027 hanya pratinjau untuk yang login & memilih 2027.
+const st26 = { tw: 4, tab: 'ringkasan' };
+async function render26() {
+  const body = await beranda26Html(st26.tab, st26.tw);
+  root.innerHTML = `
+  <main class="wrap pub-main" style="padding-top:28px;gap:24px">
+    <section class="card" style="gap:4px"><h1 style="font-size:28px">Beranda Reformasi Birokrasi 2026</h1>
+      <p class="muted" style="margin:0">Ringkasan rencana aksi dan realisasi RB General dan RB Tematik 2026 Pemerintah Provinsi Kalimantan Selatan.</p></section>
+    <section id="ringkasan" class="card no-print" style="flex-direction:row;flex-wrap:wrap;align-items:flex-end;gap:16px">
+      <label class="field" style="flex:0 1 220px">Data realisasi sampai
+        <select id="sel-tw">${[1, 2, 3, 4].map((i) => `<option value="${i}" ${i === st26.tw ? 'selected' : ''}>Triwulan ${TW_LABEL[i - 1]}</option>`).join('')}</select></label>
+      <div class="inline" role="group" aria-label="Tampilan" style="flex:1 1 420px">
+        ${TABS26.map(([k, l]) => `<button type="button" class="chip" data-tab="${k}" aria-pressed="${st26.tab === k}">${l}</button>`).join('')}
+      </div>
+      <button type="button" class="btn" id="btn-pdf">Unduh PDF ringkasan</button>
+    </section>
+    <div id="tab-body">${body}</div>
+    ${st26.tab === 'ringkasan' ? infografis() : ''}
+  </main>
+  <footer class="pub-foot"><div class="wrap">
+    <span><b style="color:#fff">${esc(APP.pengelola)}</b><br>Sumber: Rencana Aksi RB 2026 (revisi September) dan Realisasi TW IV Pemerintah Provinsi Kalimantan Selatan.</span>
+    <span>Data 2027 ditampilkan setelah Rencana Aksi RB 2027 selesai diinput.</span>
+  </div></footer>`;
+  root.querySelector('#sel-tw').addEventListener('change', (e) => { st26.tw = Number(e.target.value); render(); });
+  root.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { st26.tab = b.dataset.tab; render(); }));
+  root.querySelectorAll('[data-goto]').forEach((b) => b.addEventListener('click', () => { st26.tab = b.dataset.goto; render(); root.querySelector('#ringkasan').scrollIntoView({ behavior: 'smooth' }); }));
+  root.querySelector('#btn-pdf').addEventListener('click', () => window.print());
+}
+
 function render() {
+  if (!currentUser() || getTahun() === 2026) { render26().catch((e) => { root.innerHTML = `<p class="empty">${esc(e.message)}</p>`; }); return; }
   const body = { ringkasan: ringkasanTab, koordinator: koordinatorTab, indikator: indikatorTab, perhatian: perhatianTab }[state.tab](state.tw);
   root.innerHTML = `
   <main class="wrap pub-main" style="padding-top:28px;gap:24px">
-    <section class="card" style="gap:4px"><h1 style="font-size:28px">Beranda Reformasi Birokrasi ${APP.tahun}</h1>
+    <p class="note warn small" style="margin:0">Pratinjau skema 2027 dengan data contoh. Beranda publik tetap menampilkan data 2026.</p>
+    <section class="card" style="gap:4px"><h1 style="font-size:28px">Beranda Reformasi Birokrasi 2027 (pratinjau)</h1>
       <p class="muted" style="margin:0">Ringkasan rencana aksi dan realisasi RB General dan RB Tematik Pemerintah Provinsi Kalimantan Selatan.</p></section>
     <section id="ringkasan" class="card no-print" style="flex-direction:row;flex-wrap:wrap;align-items:flex-end;gap:16px">
       <label class="field" style="flex:0 1 220px">Data realisasi sampai

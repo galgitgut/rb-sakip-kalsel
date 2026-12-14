@@ -32,6 +32,11 @@ Setelah login, Beranda memakai menu yang sama dengan aplikasi (tanpa tombol Masu
 - Peran: **Admin** (verifikator, kelola pengguna & data) dan **PD** (termasuk Biro Organisasi sebagai pengampu indikator).
 - Data rencana aksi awal kosong. Contoh bisa dimuat ulang di **Admin → Impor Sinergi & Data → Isi ulang data contoh** (sumber: `assets/data/contoh-renaksi.json`).
 
+## Renaksi 2026 (arsip format lama)
+
+Pilihan tahun **2026 | 2027** di menu atas. Tahun 2026 menampilkan menu **Renaksi 2026** (Renaksi General, Renaksi Tematik, Realisasi Indikator) dari file Renaksi RB 2026 (revisi Sept) dan Realisasi TW IV; admin bisa memperbaiki isian. Beranda publik menampilkan data 2026. Tahun 2027 menampilkan skema baru.
+Data dibangun dengan `python3 tools/build_renaksi_2026.py <Renaksi.xlsx> <Realisasi.xlsx>` → `assets/data/renaksi-2026.json`.
+
 ## PETA Banua (Pemetaan Isu dan Tantangan Aktual Banua)
 
 Isian manual per indikator RB General yang diampu: **Indikator → Isu Strategis/Bottleneck → Rencana Aksi → Indikator Output** (satuan, target TW I–IV, jumlah anggaran). Setiap isu minimal punya satu rencana aksi. Popup Input Rencana Aksi menampilkan catatan & rekomendasi LHE 2025 (`assets/data/pengingat-lhe.json`, dibangun dengan `python3 tools/build_rb_pemda.py pengingat <LKE.pdf> 2025`).

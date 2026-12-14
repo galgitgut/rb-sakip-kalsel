@@ -349,3 +349,25 @@ table.grid.pk tr.dirty td { background: #FFFBEA; }
 .st { display: inline-block; padding: 4px 10px; border-radius: 8px; font-size: 13px; }
 .st-ok { background: var(--primary-tint); color: var(--primary-dark); }
 .st-no { background: var(--orange-tint); color: var(--orange-text); font-weight: 600; }
+/* pilihan tahun di menu atas */
+.yearsw { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 3px; background: #fff; flex: none; }
+.yearsw button { border: 0; background: none; font: inherit; font-size: 13px; font-weight: 700; color: var(--muted); padding: 0 12px; min-height: 34px; border-radius: 999px; cursor: pointer; }
+.yearsw button[aria-pressed="true"] { background: var(--primary-dark); color: #fff; }
+/* ---------- Renaksi 2026 (arsip) ---------- */
+.pre { white-space: pre-line; }
+table.grid.a26 td { vertical-align: top; font-size: 13px; line-height: 19px; }
+table.grid.a26 td.grp-t { background: #F7FAF8; }
+table.grid.a26 th.rz-h { background: #E8F1FB; }
+table.grid.a26 td.rz { background: #F6FAFE; min-width: 130px; }
+table.grid.a26 td.rz.ok b { color: var(--primary); }
+table.grid.a26 td.rz.kurang b { color: var(--orange-text); }
+details.lhe { border: 1px solid #F4DFA0; background: #FFF8E1; border-radius: 12px; padding: 10px 14px; }
+details.lhe summary { cursor: pointer; font-weight: 700; color: #7A5A00; font-size: 14px; }
+details.lhe .ping-grid { margin-top: 10px; }
+.tw-real { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin: 0; }
+.tw-real legend { font-weight: 700; padding: 0 6px; }
+.tw-grid { display: grid; gap: 12px; grid-template-columns: repeat(4, 1fr); }
+.tw-col { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.tw-col .field input { width: 100%; min-width: 0; }
+@media (max-width: 760px) { .tw-grid { grid-template-columns: 1fr 1fr; } }
+label.check { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; min-height: 44px; cursor: pointer; }

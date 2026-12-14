@@ -129,3 +129,16 @@ export async function kosongkanRenaksi() {
   for (const col of ['tag', 'permasalahan', 'isu', 'rbUmum']) cache[col] = [];
   await adapter().persist(cache);
 }
+
+// ---------- Arsip Renaksi 2026 (format lama) ----------
+// Dimuat dari assets/data/renaksi-2026.json saat pertama dibutuhkan, lalu disimpan bersama data lain
+// sehingga hasil edit admin tetap ada. Koleksi: ra26Ind, ra26G, ra26Tema, ra26T, ra26RI.
+const ARSIP26 = { ra26Ind: 'indikator', ra26G: 'general', ra26Tema: 'tema', ra26T: 'tematik', ra26RI: 'realisasiIndikator' };
+export async function ensure2026({ reset = false } = {}) {
+  await init();
+  if (!reset && Array.isArray(cache.ra26G) && cache.ra26G.length) return;
+  const d = await refData('renaksi-2026');
+  for (const [col, k] of Object.entries(ARSIP26)) cache[col] = JSON.parse(JSON.stringify(d[k] || []));
+  cache.ra26Sumber = d.sumber;
+  await adapter().persist(cache);
+}

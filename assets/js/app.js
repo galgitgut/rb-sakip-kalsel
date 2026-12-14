@@ -18,28 +18,37 @@ import * as infografis from './pages/infografis.js';
 import * as impor from './pages/impor.js';
 import * as pengguna from './pages/pengguna.js';
 import * as rbUmum from './pages/rb-umum.js';
+import * as arsip26 from './pages/renaksi-2026.js';
+import { getTahun } from './tahun.js';
 
 const ALL = ['admin', 'pd'];
 const SECTIONS = {
+  'renaksi-2026': {
+    label: 'Renaksi 2026', roles: ALL, tahun: 2026, tabs: [
+      { key: 'general', label: 'Renaksi General', mod: arsip26, roles: ALL },
+      { key: 'tematik', label: 'Renaksi Tematik', mod: arsip26, roles: ALL },
+      { key: 'indikator', label: 'Realisasi Indikator', mod: arsip26, roles: ALL },
+    ],
+  },
   'rb-general': {
-    label: 'Renaksi General', roles: ALL, tabs: [
+    tahun: 2027, label: 'Renaksi General', roles: ALL, tabs: [
       { key: 'tabel', label: 'Tabel Rencana Aksi', mod: rencanaGeneral, roles: ALL },
       { key: 'tagging', label: 'Tagging Sub Kegiatan', mod: tagging, roles: ['pd'] },
     ],
   },
   'rb-tematik': {
-    label: 'Renaksi Tematik', roles: ALL, tabs: [
+    tahun: 2027, label: 'Renaksi Tematik', roles: ALL, tabs: [
       { key: 'tabel', label: 'Tabel Rencana Aksi', mod: rencanaTematik, roles: ALL },
       { key: 'isian', label: 'Isian Renaksi Tematik', mod: tematik, roles: ['pd'] },
     ],
   },
   'rb-umum': {
-    label: 'PETA Banua', roles: ALL, tabs: [
+    tahun: 2027, label: 'PETA Banua', roles: ALL, tabs: [
       { key: 'isian', label: 'Isu & Rencana Aksi', mod: rbUmum, roles: ALL },
     ],
   },
   realisasi: {
-    label: 'Realisasi RB', roles: ALL, tabs: [
+    tahun: 2027, label: 'Realisasi RB', roles: ALL, tabs: [
       { key: 'general', label: 'Renaksi General', mod: realisasi, roles: ALL },
       { key: 'tematik', label: 'Renaksi Tematik', mod: realisasi, roles: ALL },
     ],
@@ -63,7 +72,8 @@ function parseHash() {
   const [sec = '', sub = ''] = location.hash.replace(/^#\/?/, '').split('?')[0].split('/');
   return { sec, sub };
 }
-const defaultPath = (user) => (user.role === 'admin' ? 'admin/verifikasi' : 'rb-general/tagging');
+const defaultPath = (user) => (getTahun() === 2026 ? 'renaksi-2026/general' : user.role === 'admin' ? 'admin/verifikasi' : 'rb-general/tagging');
+const tahunOk = (s) => !s.tahun || s.tahun === getTahun();
 
 function renderLogin(msg = '') {
   app.innerHTML = `<main class="wrap" style="max-width:520px;padding-top:48px;padding-bottom:48px">
@@ -109,7 +119,7 @@ async function renderApp() {
   if (!user) { renderLogin(); return; }
   let { sec, sub } = parseHash();
   let section = SECTIONS[sec];
-  if (!section || !section.roles.includes(user.role)) {
+  if (!section || !section.roles.includes(user.role) || !tahunOk(section)) {
     [sec, sub] = defaultPath(user).split('/');
     section = SECTIONS[sec];
   }
