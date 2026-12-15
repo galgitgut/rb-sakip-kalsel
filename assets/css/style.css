@@ -375,3 +375,8 @@ label.check { display: inline-flex; align-items: center; gap: 8px; font-size: 14
 .tw-tot { background: var(--primary-tint); border-radius: 10px; padding: 8px; }
 table.grid.a26 td.rz.tot { background: #EAF2EE; }
 @media (max-width: 760px) { .tw-grid { grid-template-columns: 1fr 1fr; } }
+.dash-title { display: flex; flex-direction: column; gap: 2px; padding: 4px 2px 0; }
+.dash-title h2 { font-size: 26px; line-height: 32px; font-weight: 800; color: var(--primary-dark); }
+.stat26 .big { font-size: 44px; line-height: 52px; }
+.stat26.hl { background: var(--primary-dark); border-color: var(--primary-dark); color: #fff; }
+.stat26.hl .muted { color: #CFE3DA; }

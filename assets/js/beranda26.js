@@ -49,7 +49,7 @@ function metricsTw26(rows, i) {
   return { exp, rep, kelengkapan: exp ? (rep / exp) * 100 : null, capaian: caps.length ? caps.reduce((a, b) => a + b, 0) / caps.length : null, realisasi: ang };
 }
 
-const HEAD = '<tr><th style="text-align:left">%L%</th><th>Baris output</th><th>Kelengkapan</th><th>Capaian output</th><th>Anggaran</th><th>Realisasi</th><th>Serapan</th></tr>';
+const HEAD = '<tr><th style="text-align:left">%L%</th><th>Jumlah output</th><th>Kelengkapan</th><th>Capaian output</th><th>Anggaran</th><th>Realisasi</th><th>Serapan</th></tr>';
 const mRow = (label, m, extra = '') => `<tr><td>${label}${extra}</td><td class="n">${m.n}</td><td>${pbar(m.kelengkapan)}</td><td>${pbar(m.capaian)}</td><td class="n">${fmtRp(m.anggaran)}</td><td class="n">${fmtRp(m.realisasi)}</td><td class="n">${pct(m.serapan)}</td></tr>`;
 
 export const TABS26 = [['ringkasan', 'Ringkasan'], ['indikator', 'Per Indikator'], ['tema', 'Per Tema'], ['perhatian', 'Perlu Perhatian']];
@@ -88,13 +88,18 @@ export async function beranda26Html(tab, tw) {
   const mg = metrics26(G, tw); const mt = metrics26(T, tw); const all = metrics26([...G, ...T], tw);
   const riIsi = inds.filter((i) => db.get('ra26RI', i.id)?.realisasi != null).length;
   const twm = [0, 1, 2, 3].map((i) => metricsTw26([...G, ...T], i));
+  const stat = (label, val, sub, cls = '') => `<div class="card span-4 stat26 ${cls}"><span class="muted">${label}</span><span class="big">${val}</span><span class="small muted">${sub}</span></div>`;
   const card = (title, sub, m) => `<section class="card span-6"><div class="stack" style="gap:2px"><h2>${title}</h2><span class="small muted">${sub}</span></div>
-    <div class="kv"><div><span>Baris output</span><b>${m.n}</b></div><div><span>Kelengkapan pelaporan</span>${pbar(m.kelengkapan)}</div><div><span>Capaian output</span>${pbar(m.capaian)}</div>
+    <div class="kv"><div><span>Jumlah output</span><b>${m.n}</b></div><div><span>Kelengkapan pelaporan</span>${pbar(m.kelengkapan)}</div><div><span>Capaian output</span>${pbar(m.capaian)}</div>
     <div><span>Anggaran</span><b>${fmtRp(m.anggaran)}</b></div><div><span>Realisasi anggaran</span><b>${fmtRp(m.realisasi)}</b></div><div><span>Serapan</span><b>${pct(m.serapan)}</b></div></div></section>`;
   return `<div class="dash-grid">
-    <div class="hello span-5"><span class="small" style="color:#B8D4CA">Pemerintah Provinsi Kalimantan Selatan</span><h2>Rencana Aksi RB 2026</h2><span class="pill">Data realisasi sampai Triwulan ${TW_LABEL[tw - 1]}</span></div>
-    <div class="card span-3"><span class="muted">Capaian output rata-rata</span><span class="big">${pct(all.capaian)}</span><span class="small muted">${all.n} baris output General & Tematik</span></div>
-    <div class="card span-4 soft-green"><span class="muted">Serapan anggaran</span><span class="big">${pct(all.serapan)}</span><span class="small muted">${fmtRp(all.realisasi)} dari ${fmtRp(all.anggaran)}</span></div>
+    <div class="span-12 dash-title"><h2>Rencana Aksi RB 2026</h2><span class="small muted">Pemerintah Provinsi Kalimantan Selatan · data realisasi sampai Triwulan ${TW_LABEL[tw - 1]}</span></div>
+    ${stat('Capaian output RB General', pct(mg.capaian), `${mg.n} output`)}
+    ${stat('Capaian output RB Tematik', pct(mt.capaian), `${mt.n} output`)}
+    ${stat('Capaian output rata-rata', pct(all.capaian), `${all.n} output General & Tematik`, 'hl')}
+    ${stat('Serapan anggaran RB General', pct(mg.serapan), `${fmtRp(mg.realisasi)} dari ${fmtRp(mg.anggaran)}`, 'soft-green')}
+    ${stat('Serapan anggaran RB Tematik', pct(mt.serapan), `${fmtRp(mt.realisasi)} dari ${fmtRp(mt.anggaran)}`, 'soft-green')}
+    ${stat('Serapan anggaran rata-rata', pct(all.serapan), `gabungan: ${fmtRp(all.realisasi)} dari ${fmtRp(all.anggaran)}`, 'hl')}
     <section class="card span-7"><div class="inline between"><h2>Output yang sudah dilaporkan per triwulan</h2><span class="small muted">sel bertarget yang terisi realisasinya</span></div>
       <div class="twbars" role="img" aria-label="${twm.map((m, k) => `Triwulan ${TW_LABEL[k]} ${pct(m.kelengkapan)}`).join(', ')}">
         ${twm.map((m, k) => `<div><b class="num">${pct(m.kelengkapan)}</b><i style="height:${Math.max(4, (m.kelengkapan || 0) * 1.5)}px;background:${k < tw ? 'var(--primary)' : 'var(--primary-tint)'}"></i><span class="muted">TW ${TW_LABEL[k]}</span></div>`).join('')}</div></section>
