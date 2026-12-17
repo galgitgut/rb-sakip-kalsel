@@ -18,6 +18,7 @@ import * as infografis from './pages/infografis.js';
 import * as impor from './pages/impor.js';
 import * as pengguna from './pages/pengguna.js';
 import * as rbUmum from './pages/rb-umum.js';
+import * as aiSetting from './pages/ai-setting.js';
 import * as arsip26 from './pages/renaksi-2026.js';
 import { getTahun } from './tahun.js';
 
@@ -62,6 +63,7 @@ const SECTIONS = {
       { key: 'ekspor', label: 'Ekspor KemenPANRB', mod: ekspor, roles: ['admin'] },
       { key: 'infografis', label: 'Infografis Beranda', mod: infografis, roles: ['admin'] },
       { key: 'impor', label: 'Impor Sinergi & Data', mod: impor, roles: ['admin'] },
+      { key: 'ai', label: 'Pengaturan AI', mod: aiSetting, roles: ['admin'] },
     ],
   },
 };

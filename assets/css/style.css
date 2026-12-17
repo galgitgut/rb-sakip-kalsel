@@ -382,3 +382,12 @@ table.grid.a26 td.rz.tot { background: #EAF2EE; }
 .stat26.hl .muted { color: #CFE3DA; }
 table.grid.lke tr.subtot td, table.grid.lke tr.koef td { background: #F2F6F4; font-weight: 700; }
 table.grid.lke tr.koef td { color: var(--primary-dark); }
+.pred-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: center; } .pred-row input { min-width: 0; }
+/* ---------- Analisis AI ---------- */
+.ai-card { border-color: #C9DDF2; background: #FBFDFF; }
+.ai-out { display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 22px; }
+.ai-out h3 { font-size: 17px; margin-top: 10px; color: var(--primary-dark); }
+.ai-out h4 { font-size: 15px; margin-top: 6px; }
+.ai-out p, .ai-out ul, .ai-out ol { margin: 0; }
+.ai-out ul, .ai-out ol { padding-left: 22px; display: flex; flex-direction: column; gap: 4px; }
+.ai-out table.grid td { font-size: 13px; vertical-align: top; }

@@ -37,6 +37,18 @@ Setelah login, Beranda memakai menu yang sama dengan aplikasi (tanpa tombol Masu
 Pilihan tahun **2026 | 2027** di menu atas. Tahun 2026 menampilkan menu **Renaksi 2026** (Renaksi General, Renaksi Tematik, Realisasi Indikator) dari file Renaksi RB 2026 (revisi Sept) dan Realisasi TW IV; admin bisa memperbaiki isian. Beranda publik menampilkan data 2026. Tahun 2027 menampilkan skema baru.
 Data dibangun dengan `python3 tools/build_renaksi_2026.py <Renaksi.xlsx> <Realisasi.xlsx>` → `assets/data/renaksi-2026.json`.
 
+## Analisis AI (OpenAI) — khusus admin
+
+- **Admin → Pengaturan AI**: API key OpenAI (prototipe: hanya tersimpan di browser admin), model, harga per 1 juta token (perkiraan biaya), batas predikat Indeks RB.
+- **RB Pemda Kalsel → LKE**: *Analisis LKE dengan AI* (potensi nilai hilang, sub komponen terlemah, jarak ke predikat berikutnya). Khusus Provinsi tahun 2025: *Kesesuaian Rencana Aksi 2026* (Renaksi 2026 + realisasi vs skor, catatan & rekomendasi LKE 2025).
+- **RB Pemda Kalsel → Perbandingan LKE**: *Analisis tren dengan AI* (tren per indikator, perubahan instrumen/bobot, pendorong naik-turun Indeks RB, proyeksi).
+- Angka dihitung aplikasi (`assets/js/rb-pemda.js`), AI hanya menafsirkan (`assets/js/ai.js`). Hasil terakhir disimpan per jenis/pemda/tahun, siap dijadikan **slot Laporan** untuk user (rencana).
+
+**Rencana lanjutan (menunggu data lengkap):**
+- No. 11: catatan & rekomendasi LHE → isu PETA Banua dan draf Rencana Aksi 2027 per indikator (setelah PETA Banua 2027 terisi).
+- No. 12: benchmark Provinsi vs kab/kota (setelah LKE kab/kota diunggah).
+- Versi final: panggilan OpenAI lewat perantara server (key tidak di browser).
+
 ## PETA Banua (Pemetaan Isu dan Tantangan Aktual Banua)
 
 Isian manual per indikator RB General yang diampu: **Indikator → Isu Strategis/Bottleneck → Rencana Aksi → Indikator Output** (satuan, target TW I–IV, jumlah anggaran). Setiap isu minimal punya satu rencana aksi. Popup Input Rencana Aksi menampilkan catatan & rekomendasi LHE 2025 (`assets/data/pengingat-lhe.json`, dibangun dengan `python3 tools/build_rb_pemda.py pengingat <LKE.pdf> 2025`).

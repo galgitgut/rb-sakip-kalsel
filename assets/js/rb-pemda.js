@@ -7,6 +7,8 @@ import { topbarHtml, publicHeaderHtml, bindTopbar } from './nav.js';
 import { writeXlsx, downloadBlob, readXlsx } from './xlsx-lite.js';
 import * as berkas from './data/berkas.js';
 import { jabatanPihakPertama } from './pdf-text.js';
+import * as ai from './ai.js';
+import { realTotal, kumulatif, numOf } from './pages/renaksi-2026.js';
 
 const hdr = document.getElementById('hdr');
 const root = document.getElementById('rbp');
@@ -558,6 +560,193 @@ function viewStatus() {
   </section>`;
 }
 
+// ---------- Analisis AI (admin) ----------
+// Angka dihitung di sini; AI hanya menafsirkan. Hasil terakhir disimpan per jenis/pemda/tahun
+// (disiapkan untuk "slot laporan" yang kelak bisa dilihat user).
+const r2 = (v) => (v === null || v === undefined || Number.isNaN(v) ? null : Math.round(v * 100) / 100);
+const potong = (t, n = 400) => (t && t.length > n ? `${t.slice(0, n)}…` : t || null);
+const normNama = (t) => String(t || '').toLowerCase().replace(/\([^)]*\)/g, '').replace(/[^a-z0-9]/g, '');
+let aiJalan = null; // key analisis yang sedang berjalan
+
+async function catatanLke(pemda, tahun) {
+  if (pemda !== PK_PEMDA) return {};
+  try {
+    const p = await db.pengingatLhe();
+    if (p.tahun !== Number(tahun)) return {};
+    return Object.fromEntries(Object.values(p.items).map((x) => [x.no, x]));
+  } catch { return {}; }
+}
+function jarakPredikat(nilai) {
+  const pr = ai.getSetting().predikat;
+  if (!pr.length) return null;
+  const naik = [...pr].sort((a, b) => a.min - b.min).find((x) => x.min > nilai);
+  const kini = [...pr].sort((a, b) => b.min - a.min).find((x) => nilai >= x.min);
+  return { batasPredikat: pr, predikatSaatIni: kini?.p || null, predikatBerikutnya: naik?.p || null, nilaiMinimalBerikutnya: naik?.min ?? null, kurangPoin: naik ? r2(naik.min - nilai) : 0 };
+}
+
+async function dataLke(l) {
+  const cat = await catatanLke(st.pemda, l.tahun);
+  const rows = l.baris.map((r) => ({ no: r.no, komponen: r.komponen, subkomponen: r.subkomponen, indikator: r.indikator, bobot: r.bobot, skorIndex: r.skorIndex, capaianIndexPersen: r.capaian,
+    potensiNilaiHilang: r.bobot != null && r.skorIndex != null ? r2(r.bobot - r.skorIndex) : null, catatanEvaluator: potong(cat[r.no]?.catatan), rekomendasiEvaluator: potong(cat[r.no]?.rekomendasi) }));
+  const sub = {};
+  for (const r of rows) {
+    const k = `${r.komponen} › ${r.subkomponen}`;
+    sub[k] = sub[k] || { subkomponen: k, bobot: 0, skorIndex: 0 };
+    sub[k].bobot += r.bobot || 0; sub[k].skorIndex += r.skorIndex || 0;
+  }
+  const subs = Object.values(sub).map((x) => ({ ...x, bobot: r2(x.bobot), skorIndex: r2(x.skorIndex), persenTercapai: x.bobot ? r2((x.skorIndex / x.bobot) * 100) : null, potensiNilaiHilang: r2(x.bobot - x.skorIndex) }));
+  const ix = indeksOf(st.pemda, l.tahun);
+  const nilai = nilaiRb(l);
+  return {
+    pemda: nm(st.pemda), tahun: l.tahun,
+    ringkasan: { jumlahSkorIndex: r2(sum(rows.map((r) => r.skorIndex))), koefisien: l.koefisien ?? null, indeksRB: r2(nilai), predikatResmiLHE: ix?.predikat || null },
+    jarakKePredikat: jarakPredikat(nilai),
+    subKomponen: subs.sort((a, b) => (a.persenTercapai ?? 999) - (b.persenTercapai ?? 999)),
+    prioritasPotensiNilaiHilang: rows.filter((r) => r.potensiNilaiHilang > 0).sort((a, b) => b.potensiNilaiHilang - a.potensiNilaiHilang).slice(0, 12).map((r) => r.no),
+    indikator: rows,
+  };
+}
+
+function dataBanding() {
+  const { years, rows, indeks, subtotal, koef } = bandingData();
+  const last = years[years.length - 1]; const prev = years[years.length - 2];
+  const tren = (vals) => {
+    const v = vals.filter((x) => x !== null);
+    if (v.length < 2) return 'data kurang';
+    const d = v.slice(1).map((x, i) => x - v[i]);
+    if (d.every((x) => x > 0)) return 'naik konsisten';
+    if (d.every((x) => x < 0)) return 'turun konsisten';
+    if (d.every((x) => x === 0)) return 'stabil';
+    return 'naik-turun';
+  };
+  const ind = rows.map((e) => {
+    const si = years.map((y) => e.v[y]?.skorIndex ?? null);
+    const bob = years.map((y) => e.bobot[y] ?? null);
+    const ada = years.map((y) => !!e.v[y]);
+    return { komponen: e.komponen, subkomponen: e.subkomponen, indikator: e.indikator,
+      skorIndexPerTahun: Object.fromEntries(years.map((y, i) => [y, si[i]])), skorPerTahun: Object.fromEntries(years.map((y) => [y, e.v[y]?.skor ?? null])),
+      bobotPerTahun: Object.fromEntries(years.map((y, i) => [y, bob[i]])), tren: tren(si),
+      perubahanTerakhir: prev && si[years.length - 1] !== null && si[years.length - 2] !== null ? r2(si[years.length - 1] - si[years.length - 2]) : null,
+      status: !ada[years.length - 1] ? `tidak dinilai lagi di ${last}` : ada.slice(0, -1).every((x) => !x) && years.length > 1 ? `baru di ${last}` : (new Set(bob.filter((x) => x !== null)).size > 1 ? 'bobot berubah' : 'tetap') };
+  });
+  const kontribusi = {};
+  for (const x of ind) if (x.perubahanTerakhir !== null) { const k = `${x.komponen} › ${x.subkomponen}`; kontribusi[k] = r2((kontribusi[k] || 0) + x.perubahanTerakhir); }
+  const iv = years.map((y) => indeks[y]);
+  const rata = iv.length > 1 ? (iv[iv.length - 1] - iv[0]) / (iv.length - 1) : null;
+  return {
+    pemda: nm(st.pemda), tahun: years,
+    indeksRB: Object.fromEntries(years.map((y) => [y, { jumlahSkorIndex: r2(subtotal[y]), koefisien: koef[y] ?? null, indeksRB: r2(indeks[y]) }])),
+    perubahanIndeksTerakhir: prev ? { dari: prev, ke: last, selisih: r2(indeks[last] - indeks[prev]) } : null,
+    kontribusiPerubahanPerSubKomponen: kontribusi,
+    proyeksiNaif: rata === null ? null : {
+      tahun: last + 1,
+      bilaKenaikanRataRataBerlanjut: r2(iv[iv.length - 1] + rata),
+      bilaKenaikanTahunTerakhirBerlanjut: iv.length > 1 ? r2(2 * iv[iv.length - 1] - iv[iv.length - 2]) : null,
+      catatan: 'gambaran kasar; kenaikan besar di awal periode biasanya melambat, jadi angka kedua umumnya lebih realistis',
+    },
+    jarakKePredikatSaatIni: jarakPredikat(indeks[last]),
+    indikator: ind,
+  };
+}
+
+async function dataRenaksi() {
+  await db.ensure2026();
+  const l25 = lkeOf(PK_PEMDA).find((x) => x.tahun === 2025);
+  const cat = await catatanLke(PK_PEMDA, 2025);
+  const lkeRows = (l25?.baris || []).filter((r) => r.komponen === 'RB General');
+  const cari = (nama) => lkeRows.find((r) => normNama(r.indikator) === normNama(nama)) || lkeRows.find((r) => normNama(r.indikator).startsWith(normNama(nama)) || normNama(nama).startsWith(normNama(r.indikator)));
+  return {
+    keterangan: 'Rencana aksi RB General 2026 (disusun setelah evaluasi 2025) dibandingkan dengan hasil LKE 2025 per indikator.',
+    indikator: db.all('ra26Ind').map((i) => {
+      const lk = cari(i.nama);
+      const rows = db.where('ra26G', (r) => r.indikatorId === i.id).sort((a, b) => a.urut - b.urut);
+      const ra = [];
+      for (const r of rows) {
+        const key = r.rencanaAksi || '(tanpa rencana aksi)';
+        let g = ra.find((x) => x.rencanaAksi === key);
+        if (!g) { g = { rencanaAksi: potong(key, 300), anggaran: 0, output: [] }; ra.push(g); }
+        if (typeof r.anggaran === 'number') g.anggaran += r.anggaran;
+        const t = realTotal(r.realisasi, kumulatif(r));
+        g.output.push({ output: potong(r.output, 200), satuan: r.satuan, targetTotal: r.total, realisasiTotal: t.target, realisasiAnggaran: t.anggaran });
+      }
+      return { no: i.no, indikator: i.nama, target2026: i.target, baseline2025: i.baseline, koordinator: i.koordinator,
+        lke2025: lk ? { bobot: lk.bobot, skorIndex: lk.skorIndex, capaianIndexPersen: lk.capaian, catatanEvaluator: potong(cat[lk.no]?.catatan, 500), rekomendasiEvaluator: potong(cat[lk.no]?.rekomendasi, 500) } : 'tidak ditemukan di LKE 2025',
+        rencanaAksi: ra };
+    }),
+  };
+}
+
+const AI_JENIS = {
+  lke: { judul: (t) => `Analisis LKE ${t}`, tombol: 'Analisis LKE dengan AI',
+    instruksi: (t) => `Analisis LKE RB tahun ${t} berikut. Susun:
+## Ringkasan eksekutif (3–5 poin)
+## Indikator prioritas: potensi nilai yang hilang (tabel: No | Indikator | Bobot | Skor Index | Potensi hilang | Penyebab utama | Langkah perbaikan; maksimal 10 baris, urut potensi terbesar; manfaatkan catatan/rekomendasi evaluator bila ada)
+## Sub komponen terlemah (urut dari persen tercapai terendah, beri penjelasan)
+## Jarak ke predikat berikutnya (pakai data jarakKePredikat; jika null tulis "batas predikat belum diisi admin")
+## Rekomendasi utama (5 poin, konkret)` },
+  banding: { judul: () => 'Analisis tren LKE', tombol: 'Analisis tren dengan AI',
+    instruksi: () => `Analisis perbandingan LKE RB antartahun berikut. Susun:
+## Ringkasan eksekutif (3–5 poin)
+## Tren per indikator (tabel indikator yang turun konsisten dan yang naik konsisten; lalu yang naik-turun dengan perubahan terakhir terbesar)
+## Perubahan instrumen LKE (indikator baru/tidak dinilai lagi, bobot berubah) dan dampaknya; bedakan penurunan karena instrumen vs karena kinerja
+## Pendorong naik-turun Indeks RB (pakai kontribusiPerubahanPerSubKomponen dan perubahanTerakhir per indikator)
+## Proyeksi tahun berikutnya (pakai proyeksiNaif; jelaskan keterbatasannya dan syarat agar tercapai)
+## Rekomendasi utama (5 poin)` },
+  renaksi: { judul: () => 'Kesesuaian Rencana Aksi 2026 dengan LKE 2025', tombol: 'Kesesuaian Rencana Aksi 2026',
+    instruksi: () => `Nilai kesesuaian rencana aksi RB General 2026 dengan indikatornya, memakai hasil LKE 2025 (skor, catatan, rekomendasi evaluator) dan realisasi output/anggaran 2026.
+Untuk setiap indikator nilai: (a) relevansi rencana aksi terhadap hal yang diukur indikator, (b) apakah indikator output mengukur hasil atau sekadar kegiatan, (c) cakupan unsur penilaian indikator, (d) tindak lanjut catatan/rekomendasi evaluator, (e) kewajaran anggaran dan realisasi.
+Susun:
+## Ringkasan (jumlah indikator Sesuai / Sebagian / Kurang sesuai, dan 3–5 temuan utama)
+## Penilaian per indikator (tabel: No | Indikator | Skor LKE 2025 | Kesesuaian (Sesuai/Sebagian/Kurang sesuai) | Alasan singkat | Saran perbaikan rencana aksi)
+## Pola umum kelemahan rencana aksi
+## Masukan untuk penyusunan Rencana Aksi 2027 (5–7 poin)
+Ini penilaian analitis sebagai bahan diskusi, bukan penilaian resmi.` },
+};
+
+function aiPanel(jenis, tahun) {
+  if (!isAdmin()) return '';
+  const J = AI_JENIS[jenis];
+  const k = ai.hasilKey(jenis, st.pemda, tahun);
+  const h = ai.getHasil(k);
+  const jalan = aiJalan === k;
+  return `<section class="card ai-card" aria-labelledby="h-ai-${jenis}">
+    <div class="row-between"><div class="stack" style="gap:2px"><span class="eyebrow">Khusus admin · AI</span><h2 id="h-ai-${jenis}">${esc(J.judul(tahun))}</h2>
+      ${h ? `<span class="xs muted">${fmtDate(h.waktu)} ${new Date(h.waktu).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} · ${esc(h.model)} · oleh ${esc(h.oleh)} · ${fmtNum(h.usage?.total_tokens || 0, 0)} token (± $${fmtNum(h.biaya, 4)})</span>` : ''}</div>
+      <span class="inline" style="gap:8px">${h ? `<button type="button" class="btn small secondary" data-ai-salin="${jenis}">Salin</button><button type="button" class="btn small secondary" data-ai-unduh="${jenis}">Unduh .doc</button>` : ''}
+      <button type="button" class="btn small" data-ai="${jenis}" ${jalan ? 'disabled' : ''}>${jalan ? 'Menganalisis…' : h ? 'Analisis ulang' : J.tombol}</button></span></div>
+    ${!ai.siap() ? '<p class="note warn small" style="margin:0">API key OpenAI belum diisi. Buka <a href="app.html#/admin/ai">Admin → Pengaturan AI</a>.</p>' : ''}
+    ${jalan ? '<p class="small muted" style="margin:0">Menunggu jawaban AI, biasanya 20–90 detik…</p>' : ''}
+    ${h ? `<div class="ai-out">${ai.mdToHtml(h.text)}</div><p class="xs muted" style="margin:0">Hasil analisis AI sebagai bahan diskusi, bukan penilaian resmi. Angka berasal dari data aplikasi.</p>` : !jalan ? '<p class="small muted" style="margin:0">Belum ada hasil analisis.</p>' : ''}
+  </section>`;
+}
+
+async function jalankanAI(jenis) {
+  const tahun = jenis === 'lke' ? Number(st.tahun) : jenis === 'renaksi' ? 2025 : 'semua';
+  const k = ai.hasilKey(jenis, st.pemda, tahun);
+  if (aiJalan) return;
+  aiJalan = k; render();
+  try {
+    const l = lkeOf(st.pemda).find((x) => String(x.tahun) === String(st.tahun));
+    const data = jenis === 'lke' ? await dataLke(l) : jenis === 'banding' ? dataBanding() : await dataRenaksi();
+    const r = await ai.tanyaAI(AI_JENIS[jenis].instruksi(tahun), data);
+    ai.simpanHasil(k, { ...r, waktu: new Date().toISOString(), oleh: currentUser()?.nama || 'admin', judul: `${AI_JENIS[jenis].judul(tahun)} · ${nm(st.pemda)}` });
+    toast('Analisis AI selesai');
+  } catch (e) { toast(e.message); }
+  aiJalan = null; render();
+}
+
+function bindAI() {
+  root.querySelectorAll('[data-ai]').forEach((b) => b.addEventListener('click', () => jalankanAI(b.dataset.ai)));
+  const ambil = (jenis) => ai.getHasil(ai.hasilKey(jenis, st.pemda, jenis === 'lke' ? Number(st.tahun) : jenis === 'renaksi' ? 2025 : 'semua'));
+  root.querySelectorAll('[data-ai-salin]').forEach((b) => b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(ambil(b.dataset.aiSalin).text); toast('Teks analisis disalin'); } catch { toast('Gagal menyalin'); }
+  }));
+  root.querySelectorAll('[data-ai-unduh]').forEach((b) => b.addEventListener('click', () => {
+    const h = ambil(b.dataset.aiUnduh);
+    ai.unduhDoc(h.judul, ai.mdToHtml(h.text), `${fmtDate(h.waktu)} · model ${h.model} · KaRamBa RB`);
+  }));
+}
+
 // ---------- halaman ----------
 function render() {
   const tabs = TABS.filter((t) => !t[2] || (t[2] === 'admin' ? isAdmin() : !!currentUser()));
@@ -585,7 +774,9 @@ function render() {
     if (!st.pemda) body = '<p class="empty">Pilih pemerintah daerah untuk melihat datanya.</p>';
     else if (st.tab === 'lhe') body = viewLhe();
     else if (!lke.length) body = `<p class="empty">Data LKE ${esc(nm(st.pemda))} belum diunggah.</p>`;
-    else body = st.tab === 'lke' ? viewLke() : viewBanding();
+    else body = st.tab === 'lke'
+      ? viewLke() + aiPanel('lke', Number(st.tahun)) + (st.pemda === PK_PEMDA && String(st.tahun) === '2025' ? aiPanel('renaksi', 2025) : '')
+      : viewBanding() + aiPanel('banding', 'semua');
   }
 
   root.innerHTML = `
@@ -607,6 +798,7 @@ function render() {
   root.querySelector('#sel-nilai')?.addEventListener('change', (e) => { st.nilai = e.target.value; render(); });
   root.querySelector('#btn-xlsx')?.addEventListener('click', async () => { try { await unduh(); } catch (e) { toast(e.message); } });
   if (st.tab === 'upload') { bindUpload(); bindPk(); }
+  bindAI();
   root.querySelector('#sel-pk-st')?.addEventListener('change', (e) => { pkTahun = Number(e.target.value); render(); });
 }
 
