@@ -380,3 +380,5 @@ table.grid.a26 td.rz.tot { background: #EAF2EE; }
 .stat26 .big { font-size: 44px; line-height: 52px; }
 .stat26.hl { background: var(--primary-dark); border-color: var(--primary-dark); color: #fff; }
 .stat26.hl .muted { color: #CFE3DA; }
+table.grid.lke tr.subtot td, table.grid.lke tr.koef td { background: #F2F6F4; font-weight: 700; }
+table.grid.lke tr.koef td { color: var(--primary-dark); }

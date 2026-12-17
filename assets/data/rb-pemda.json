@@ -614,7 +614,8 @@
      "capaian": null,
      "kunci": "T:tingkat inflasi capaian dampak"
     }
-   ]
+   ],
+   "koefisien": null
   },
   {
    "pemda": "prov-kalsel",
@@ -1047,7 +1048,8 @@
      "capaian": 44.67,
      "kunci": "T:pengendalian inflasi capaian dampak"
     }
-   ]
+   ],
+   "koefisien": 0.7
   },
   {
    "pemda": "prov-kalsel",
@@ -1528,7 +1530,8 @@
      "capaian": null,
      "kunci": "T:peningkatan akses kualitas dan mutu layanan pendidikan"
     }
-   ]
+   ],
+   "koefisien": 1.54
   }
  ]
 }

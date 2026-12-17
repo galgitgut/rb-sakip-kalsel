@@ -46,6 +46,13 @@ ALIAS = {
 
 # Koreksi nilai yang sudah diperbarui KemenPANRB setelah PDF LKE diunduh.
 # (pemda, tahun, no) -> nilai baru. Dipakai ulang setiap kali file dibangun.
+# Koefisien: nilai tambah di luar Skor Index yang menggenapi jumlah Skor Index menjadi Nilai RB pada LHE.
+# (pemda, tahun) -> koefisien. Sumber/cara hitungnya belum diketahui; diisi dari selisih dengan LHE.
+KOEFISIEN = {
+    ('prov-kalsel', 2024): 0.7,
+    ('prov-kalsel', 2025): 1.54,
+}
+
 KOREKSI = {
     ('prov-kalsel', 2025, 31): {'skor': 1.33, 'skorIndex': 1.33, 'capaian': 44.33},  # Pengentasan Kemiskinan (Capaian Dampak)
 }
@@ -68,6 +75,7 @@ def load():
 def save(d):
     d['pemda'] = [{'id': i, 'nama': n, 'jenis': j} for i, n, j in PEMDA]
     for l in d['lke']:
+        l['koefisien'] = KOEFISIEN.get((l['pemda'], l['tahun']), l.get('koefisien'))
         for r in l['baris']:
             r['kunci'] = kunci(r['komponen'], r['indikator'])
             r.update(KOREKSI.get((l['pemda'], l['tahun'], r['no']), {}))

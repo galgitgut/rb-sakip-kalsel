@@ -73,6 +73,8 @@ function kunci(komponen, indikator) {
   k = ALIAS[k] || k;
   return `${/tematik/i.test(komponen) ? 'T' : 'G'}:${k}`;
 }
+// Indeks RB = jumlah Skor Index + Koefisien (nilai tambah KemenPANRB di luar tabel LKE)
+const nilaiRb = (l) => l.baris.reduce((a, r) => a + (Number(r.skorIndex) || 0), 0) + (Number(l.koefisien) || 0);
 const indeksOf = (pemda, tahun) => D.indeks.find((x) => x.pemda === pemda && x.tahun === Number(tahun));
 const fmtV = (k, v) => (v === null || v === undefined ? '' : k === 'capaian' ? `${fmtNum(v, 2)}%` : fmtNum(v, 2));
 const sum = (a) => a.reduce((x, y) => x + (Number(y) || 0), 0);
@@ -132,12 +134,12 @@ function viewLke() {
       <button type="button" class="btn small outline" id="btn-xlsx">Unduh tabel (.xlsx)</button></span></div>
     ${l.unggahan ? '<p class="xs muted" style="margin:0">Data dari file unggahan (tersimpan di browser ini).</p>' : ''}
     <div class="lke-tiles">${tiles}${ix ? `<div class="lke-tile hl"><span class="xs">Indeks RB resmi (${esc(ix.sumber)})</span><b>${fmtNum(ix.indeks)}</b><span class="xs">Predikat ${esc(ix.predikat)} · General ${fmtNum(ix.general)} · Tematik ${fmtNum(ix.tematik)}</span></div>` : ''}</div>
-    ${ix ? '<p class="xs muted" style="margin:0">Jumlah dari tabel LKE bisa berbeda dengan Indeks RB resmi karena penyesuaian bobot oleh KemenPANRB.</p>' : ''}
+    <p class="xs muted" style="margin:0">Indeks RB = jumlah Skor Index + Koefisien. Koefisien adalah nilai tambah dari KemenPANRB di luar tabel LKE (sumber dan cara hitungnya belum diketahui).</p>
     <div class="table-scroll"><table class="grid lke" style="min-width:${640 + cols.length * 90}px">
       <thead><tr><th>No.</th><th>Komponen</th><th>Sub Komponen</th><th style="min-width:280px">Indikator Penilaian</th>${cols.map((c) => `<th>${KOLOM[c]}</th>`).join('')}</tr></thead>
       <tbody>${rows.map((r, i) => `<tr><td class="c">${r.no}</td>${spanCell(sk[i], r.komponen, 'grp')}${spanCell(ss[i], r.subkomponen, 'grp')}<td>${esc(r.indikator)}</td>
         ${cols.map((c) => `<td class="n">${fmtV(c, r[c])}</td>`).join('')}</tr>`).join('')}
-        <tr class="indeks"><td colspan="${4 + cols.indexOf('skorIndex')}">Indeks RB ${l.tahun} (jumlah Skor Index)</td><td class="n">${fmtNum(sum(rows.map((r) => r.skorIndex)))}</td>${cols.slice(cols.indexOf('skorIndex') + 1).map(() => '<td></td>').join('')}</tr></tbody>
+        ${[['Jumlah Skor Index', sum(rows.map((r) => r.skorIndex)), 'subtot'], ['Koefisien (nilai tambah)', l.koefisien ?? null, 'koef'], [`Indeks RB ${l.tahun}`, nilaiRb(l), 'indeks']].map(([lab, v, cls]) => `<tr class="${cls}"><td colspan="${4 + cols.indexOf('skorIndex')}">${lab}</td><td class="n">${v === null ? '–' : fmtNum(v)}</td>${cols.slice(cols.indexOf('skorIndex') + 1).map(() => '<td></td>').join('')}</tr>`).join('')}</tbody>
     </table></div>
   </section>`;
 }
@@ -166,12 +168,14 @@ function bandingData() {
   }
   const urut = (e) => (e.komponen.includes('Tematik') ? 1 : 0);
   const rows = order.map((e, i) => [e, i]).sort((a, b) => urut(a[0]) - urut(b[0]) || a[1] - b[1]).map((x) => x[0]);
-  const indeks = Object.fromEntries(years.map((y) => [y, sum(rows.map((e) => e.v[y]?.skorIndex))]));
-  return { years, rows, indeks };
+  const subtotal = Object.fromEntries(years.map((y) => [y, sum(rows.map((e) => e.v[y]?.skorIndex))]));
+  const koef = Object.fromEntries(list.map((l) => [l.tahun, l.koefisien ?? null]));
+  const indeks = Object.fromEntries(years.map((y) => [y, subtotal[y] + (koef[y] || 0)]));
+  return { years, rows, indeks, subtotal, koef };
 }
 
 function viewBanding() {
-  const { years, rows, indeks } = bandingData();
+  const { years, rows, indeks, subtotal, koef } = bandingData();
   if (!years.length) return '<p class="empty">Belum ada data LKE.</p>';
   const k = st.nilai;
   const last = years[years.length - 1];
@@ -194,7 +198,9 @@ function viewBanding() {
           <td class="n" ${bobotBeda(e) ? `title="${years.filter((y) => e.bobot[y] != null).map((y) => `${y}: ${fmtNum(e.bobot[y])}`).join(' · ')}"` : ''}>${fmtNum(bobotOf(e))}${bobotBeda(e) ? '*' : ''}</td>
           ${years.map((y) => `<td class="n ${e.v[y] ? '' : 'nodata'}">${fmtV(k, e.v[y]?.[k])}${y === last ? arrow : ''}</td>`).join('')}</tr>`;
       }).join('')}
-        <tr class="indeks"><td colspan="5">Indeks RB (jumlah Skor Index)</td>${years.map((y) => `<td class="n">${fmtNum(indeks[y])}</td>`).join('')}</tr></tbody>
+        <tr class="subtot"><td colspan="5">Jumlah Skor Index</td>${years.map((y) => `<td class="n">${fmtNum(subtotal[y])}</td>`).join('')}</tr>
+        <tr class="koef"><td colspan="5">Koefisien (nilai tambah)</td>${years.map((y) => `<td class="n">${koef[y] == null ? '–' : fmtNum(koef[y])}</td>`).join('')}</tr>
+        <tr class="indeks"><td colspan="5">Indeks RB (Skor Index + Koefisien)</td>${years.map((y) => `<td class="n">${fmtNum(indeks[y])}</td>`).join('')}</tr></tbody>
     </table></div>
   </section>`;
 }
@@ -206,14 +212,19 @@ async function unduh() {
     const l = lkeOf(st.pemda).find((x) => String(x.tahun) === String(st.tahun));
     const head = ['No', 'Komponen', 'Sub Komponen', 'Indikator Penilaian', ...l.kolom.map((c) => KOLOM[c])];
     const rows = [head, ...l.baris.map((r) => [r.no, r.komponen, r.subkomponen, r.indikator, ...l.kolom.map((c) => r[c])])];
-    rows.push([null, null, null, `Indeks RB ${l.tahun} (jumlah Skor Index)`, ...l.kolom.map((c) => (c === 'skorIndex' ? Math.round(sum(l.baris.map((r) => r.skorIndex)) * 100) / 100 : null))]);
+    const at = (v) => l.kolom.map((c) => (c === 'skorIndex' ? (v === null ? null : Math.round(v * 100) / 100) : null));
+    rows.push([null, null, null, 'Jumlah Skor Index', ...at(sum(l.baris.map((r) => r.skorIndex)))]);
+    rows.push([null, null, null, 'Koefisien (nilai tambah)', ...at(l.koefisien ?? null)]);
+    rows.push([null, null, null, `Indeks RB ${l.tahun}`, ...at(nilaiRb(l))]);
     downloadBlob(await writeXlsx([{ name: `LKE ${l.tahun}`, rows, boldRows: 1, cols: [5, 12, 34, 55, ...l.kolom.map(() => 12)] }]), `LKE_RB_${l.tahun}_${nama.replace(/\s+/g, '_')}.xlsx`);
   } else {
-    const { years, rows: rs, indeks } = bandingData();
+    const { years, rows: rs, indeks, subtotal, koef } = bandingData();
     const lbl = NILAI.find((n) => n[0] === st.nilai)[1];
     const head = ['No', 'Komponen', 'Sub Komponen', 'Indikator Penilaian', ...years.map((y) => `Bobot ${y}`), ...years.map((y) => `${lbl} ${y}`)];
     const rows = [head, ...rs.map((e, i) => [i + 1, e.komponen, e.subkomponen, e.indikator, ...years.map((y) => e.bobot[y] ?? null), ...years.map((y) => e.v[y]?.[st.nilai] ?? null)]),
-      [null, null, null, 'Indeks RB (jumlah Skor Index)', ...years.map(() => null), ...years.map((y) => Math.round(indeks[y] * 100) / 100)]];
+      [null, null, null, 'Jumlah Skor Index', ...years.map(() => null), ...years.map((y) => Math.round(subtotal[y] * 100) / 100)],
+      [null, null, null, 'Koefisien (nilai tambah)', ...years.map(() => null), ...years.map((y) => koef[y] ?? null)],
+      [null, null, null, 'Indeks RB (Skor Index + Koefisien)', ...years.map(() => null), ...years.map((y) => Math.round(indeks[y] * 100) / 100)]];
     downloadBlob(await writeXlsx([{ name: 'Perbandingan', rows, boldRows: 1, cols: [5, 12, 34, 55, ...years.map(() => 10), ...years.map(() => 12)] }]), `Perbandingan_LKE_RB_${nama.replace(/\s+/g, '_')}.xlsx`);
   }
 }
@@ -310,6 +321,7 @@ function viewUpload() {
       <label class="field">Pemerintah daerah${pemdaSelect('lke-pemda', st.pemda)}</label>
       <label class="field">Tahun LKE${tahunSelect('tahun', TAHUN_LKE_AWAL, TAHUN_AKHIR)}</label>
       <label class="field">File LKE (.pdf)<input type="file" name="pdf" accept=".pdf,application/pdf"></label>
+      <label class="field">Koefisien (nilai tambah, opsional)<input name="koefisien" inputmode="decimal" placeholder="Mis. 1,54"></label>
       <label class="field">File LKE (.xlsx)<input type="file" name="xlsx" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label>
       <p class="xs muted" data-preview hidden></p>
       <p class="xs t-low" data-msg hidden></p>
@@ -386,7 +398,8 @@ function bindUpload() {
       if (!parsed) parsed = parseLkeRows(await readXlsx(await xlsx.arrayBuffer()));
       if (lkeOf(pemda).some((x) => x.tahun === tahun) && !confirm(`LKE ${tahun} ${nm(pemda)} sudah ada. Ganti dengan file ini?`)) return;
       await berkas.simpan(docOf('lke-pdf', pemda, tahun, pdf));
-      await berkas.simpan(docOf('lke-xlsx', pemda, tahun, xlsx, { lke: parsed }));
+      const kf = String(fd.get('koefisien') || '').trim();
+      await berkas.simpan(docOf('lke-xlsx', pemda, tahun, xlsx, { lke: { ...parsed, koefisien: kf ? Number(kf.replace(',', '.')) : null } }));
       await muatUnggahan();
       toast(`LKE ${tahun} ${nm(pemda)} diunggah (${parsed.baris.length} indikator)`);
       Object.assign(st, { pemda }); render();
